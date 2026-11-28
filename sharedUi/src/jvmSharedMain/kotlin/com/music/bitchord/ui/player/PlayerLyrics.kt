@@ -20,6 +20,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,6 +40,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -104,6 +106,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.requiredWidth
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
@@ -1784,6 +1787,194 @@ internal fun rememberPlayerControlsOnScroll(
  * Scrolling by hand clears the blur and suspends the auto-follow, so you can
  * read ahead; a couple of seconds after you stop it snaps back to the song.
  */
+/**
+ * AETHER-inspired alternative lyrics treatments. These are deliberately
+ * display-only: unlike Original, neither layout turns lyric taps into seeks.
+ */
+@Composable
+private fun AlternateLyricsPanel(
+    lines: List<LyricLine>,
+    trackKey: String,
+    positionMs: Long,
+    mode: LyricsDisplayMode,
+    modifier: Modifier,
+) {
+    val listState = rememberLazyListState()
+    val activeLine = lines.indexOfLast { it.timeMs <= positionMs }
+    LaunchedEffect(trackKey, activeLine, mode) {
+        if (activeLine >= 0 && activeLine < lines.size) {
+            listState.animateScrollToItem(activeLine)
+        }
+    }
+    LazyColumn(
+        state = listState,
+        modifier = modifier,
+        contentPadding = PaddingValues(vertical = 28.dp),
+    ) {
+        itemsIndexed(
+            items = lines,
+            key = { index, lyric -> "$trackKey-$index-\${lyric.timeMs}" },
+        ) { index, lyric ->
+            when (mode) {
+                LyricsDisplayMode.CONSTELLATIONS -> ConstellationLyricLine(
+                    line = lyric,
+                    index = index,
+                    activeLine = activeLine,
+                    positionMs = positionMs,
+                )
+                LyricsDisplayMode.HANDWRITING -> HandwritingLyricLine(
+                    line = lyric,
+                    index = index,
+                    lines = lines,
+                    positionMs = positionMs,
+                )
+                LyricsDisplayMode.ORIGINAL -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConstellationLyricLine(
+    line: LyricLine,
+    index: Int,
+    activeLine: Int,
+    positionMs: Long,
+) {
+    val words = remember(line) {
+        if (line.words.isNotEmpty()) line.words.map { it.text }
+        else line.text.trim().split(Regex("\\s+")).filter(String::isNotBlank)
+    }
+    if (words.isEmpty()) {
+        Spacer(Modifier.fillMaxWidth().height(78.dp))
+        return
+    }
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth().height(142.dp),
+    ) {
+        val fractions = words.indices.map { wordIndex ->
+            0.18f + ((wordIndex + 0.5f) / words.size) * 0.64f
+        }
+        val verticals = words.indices.map { wordIndex ->
+            0.43f + 0.17f * sin(wordIndex * 1.9 + index * 0.73).toFloat()
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val points = words.indices.map { wordIndex ->
+                Offset(
+                    x = size.width * fractions[wordIndex],
+                    y = size.height * verticals[wordIndex],
+                )
+            }
+            for (pointIndex in 0 until points.lastIndex) {
+                drawLine(
+                    color = Color.White.copy(alpha = 0.17f),
+                    start = points[pointIndex],
+                    end = points[pointIndex + 1],
+                    strokeWidth = 1.dp.toPx(),
+                )
+            }
+        }
+        words.forEachIndexed { wordIndex, word ->
+            val timing = line.words.getOrNull(wordIndex)
+            val lit = if (line.isWordSynced) {
+                timing != null && positionMs in timing.startMs..timing.endMs
+            } else {
+                index == activeLine
+            }
+            val x = maxWidth * fractions[wordIndex] - 48.dp
+            val y = maxHeight * verticals[wordIndex] - 13.dp
+            Box(
+                modifier = Modifier
+                    .offset(x = x, y = y)
+                    .width(96.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = word,
+                    color = if (lit) Color.White else Color.White.copy(alpha = 0.55f),
+                    fontSize = if (lit) 17.sp else 15.sp,
+                    fontFamily = FontFamily.Serif,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HandwritingLyricLine(
+    line: LyricLine,
+    index: Int,
+    lines: List<LyricLine>,
+    positionMs: Long,
+) {
+    if (line.isGap || line.text.isBlank()) {
+        Spacer(Modifier.fillMaxWidth().height(58.dp))
+        return
+    }
+    val nextTime = lines.getOrNull(index + 1)?.timeMs?.takeIf { it > line.timeMs }
+    val end = line.sungUntilMs
+        ?: line.words.lastOrNull()?.endMs
+        ?: nextTime
+        ?: (line.timeMs + 4_000L)
+    val reveal = if (line.isWordSynced) {
+        line.revealedChars(positionMs)
+    } else {
+        when {
+            positionMs <= line.timeMs -> 0f
+            positionMs >= end -> line.text.length.toFloat()
+            else -> line.text.length * (
+                (positionMs - line.timeMs).toFloat() / (end - line.timeMs).coerceAtLeast(1L)
+            )
+        }
+    }.coerceIn(0f, line.text.length.toFloat())
+    val progress = (reveal / line.text.length.coerceAtLeast(1)).coerceIn(0f, 1f)
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth().height(112.dp),
+    ) {
+        val fullWidth = maxWidth
+        Text(
+            text = line.text,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 22.dp, end = 16.dp, top = 17.dp),
+            color = Color.White.copy(alpha = 0.22f),
+            fontFamily = FontFamily.Cursive,
+            fontSize = 31.sp,
+            lineHeight = 38.sp,
+            maxLines = 2,
+        )
+        Box(
+            modifier = Modifier
+                .width(fullWidth * progress)
+                .height(96.dp)
+                .clipToBounds(),
+        ) {
+            Text(
+                text = line.text,
+                modifier = Modifier
+                    .requiredWidth(fullWidth)
+                    .padding(start = 22.dp, end = 16.dp, top = 17.dp),
+                color = Color.White,
+                fontFamily = FontFamily.Cursive,
+                fontSize = 31.sp,
+                lineHeight = 38.sp,
+                maxLines = 2,
+            )
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val y = size.height - 14.dp.toPx()
+            drawLine(
+                color = Color.White.copy(alpha = 0.26f),
+                start = Offset(22.dp.toPx(), y),
+                end = Offset(size.width * 0.78f, y - 3.dp.toPx()),
+                strokeWidth = 1.2.dp.toPx(),
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LyricsPanel(
@@ -1828,6 +2019,17 @@ internal fun LyricsPanel(
 ) {
     val panelPlaying = isPlaying && active
     val clock = rememberLyricClock(trackKey, playhead, isPlaying, active)
+    val lyricsDisplayMode by PlayerSettings.lyricsDisplayMode.collectAsStateWithLifecycle()
+    if (lyricsDisplayMode != LyricsDisplayMode.ORIGINAL) {
+        AlternateLyricsPanel(
+            lines = lines,
+            trackKey = trackKey,
+            positionMs = clock.longValue,
+            mode = lyricsDisplayMode,
+            modifier = modifier,
+        )
+        return
+    }
     val subReveal = rememberSubLyricsReveal(subLines, trackKey)
 
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
