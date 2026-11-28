@@ -2549,6 +2549,7 @@ fun NowPlayingScreen(
                                     CurrentLyricStrip(
                                         lines = lyricsTranslation.displayedLyrics,
                                         trackKey = song.videoId,
+                                        durationMs = durationMs,
                                         playhead = lyricsPlayhead,
                                         isPlaying = isPlaying && position.advancing,
                                         durationMs = durationMs,
@@ -2660,6 +2661,7 @@ fun NowPlayingScreen(
                                     lines = lyrics.orEmpty(),
                                     subLines = lyricsTranslation.subLines,
                                     trackKey = song.videoId,
+                                    durationMs = durationMs,
                                     playhead = lyricsPlayhead,
                                     looking = !lyricsUnavailable,
                                     isPlaying = isPlaying && position.advancing,
