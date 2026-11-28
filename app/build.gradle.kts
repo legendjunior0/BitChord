@@ -111,12 +111,23 @@ android {
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"BitChord-\"")
     }
 
+    // CI can request a device-specific APK without dropping the other ABIs
+    // from normal production releases.
+    val requestedApkAbis = providers.gradleProperty("bitchordApkAbis")
+        .orNull
+        ?.split(",")
+        ?.filter(String::isNotBlank)
+        ?: listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+    val universalApk = providers.gradleProperty("bitchordUniversalApk")
+        .orNull
+        ?.toBooleanStrictOrNull()
+        ?: true
     splits {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a")
-            isUniversalApk = false
+            include(*requestedApkAbis.toTypedArray())
+            isUniversalApk = universalApk
         }
     }
 
