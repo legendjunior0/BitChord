@@ -18,7 +18,7 @@ import com.music.bitchord.playback.AutoMixVisualFeed
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
 import com.music.bitchord.ui.player.AutoMixArtworkPreferences
-import com.music.bitchord.ui.player.LyricsDisplayMode
+import com.music.bitchord.ui.player.LyricsPresentationMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -562,7 +562,7 @@ object AppSettings {
     val lyricsBlur = MutableStateFlow(true)
 
     /** Presentation of the full-screen lyrics sheet. */
-    val lyricsDisplayMode = MutableStateFlow(LyricsDisplayMode.ORIGINAL)
+    val lyricsPresentationMode = MutableStateFlow(LyricsPresentationMode.ORIGINAL)
 
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
@@ -1143,12 +1143,12 @@ object AppSettings {
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
-        lyricsDisplayMode.value = runCatching {
-            LyricsDisplayMode.valueOf(
-                prefs.getString(KEY_LYRICS_DISPLAY_MODE, LyricsDisplayMode.ORIGINAL.name)
-                    ?: LyricsDisplayMode.ORIGINAL.name,
+        lyricsPresentationMode.value = runCatching {
+            LyricsPresentationMode.valueOf(
+                prefs.getString(KEY_LYRICS_DISPLAY_MODE, LyricsPresentationMode.ORIGINAL.name)
+                    ?: LyricsPresentationMode.ORIGINAL.name,
             )
-        }.getOrDefault(LyricsDisplayMode.ORIGINAL)
+        }.getOrDefault(LyricsPresentationMode.ORIGINAL)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
@@ -1712,8 +1712,8 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LYRICS_BLUR, value).apply()
     }
 
-    fun setLyricsDisplayMode(value: LyricsDisplayMode) {
-        lyricsDisplayMode.value = value
+    fun setLyricsPresentationMode(value: LyricsPresentationMode) {
+        lyricsPresentationMode.value = value
         prefs.edit().putString(KEY_LYRICS_DISPLAY_MODE, value.name).apply()
     }
 
