@@ -38,14 +38,14 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
-    - name: Build Dev Debug APK
-      run: ./gradlew assembleDevDebug
+    - name: Build ARM64 Dev Release APK
+      run: ./gradlew assembleDevRelease
 
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: bitchord-dev-debug
-        path: app/build/outputs/apk/dev/debug/*.apk
+        name: bitchord-dev-arm64-release
+        path: app/build/outputs/apk/dev/release/*.apk
 
   build-prod-release:
     if: github.ref == 'refs/heads/main'
