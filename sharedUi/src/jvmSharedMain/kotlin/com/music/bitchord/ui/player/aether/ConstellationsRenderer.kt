@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -63,28 +64,6 @@ private val FadeSpring = FluidSpring(0.34f, 1f)
 private val DrawSpring = FluidSpring(0.5f, 1f)
 private val DimSpring = FluidSpring(0.95f, 1f)
 
-private data class TimedWord(val text: String, val startMs: Long)
-
-private fun lyricUnits(line: LyricLine, next: Long?): List<TimedWord> {
-    if (line.words.isNotEmpty()) return line.words.map { TimedWord(it.text, it.startMs) }
-    val text = line.text.trim()
-    if (text.isEmpty()) return emptyList()
-    val parts = if (text.any { it.isWhitespace() }) {
-        text.split(Regex("""\s+""")).filter(String::isNotBlank)
-    } else {
-        val hasCjk = text.any { ch ->
-            val block = ch.code
-            block in 0x2E80..0x9FFF || block in 0xF900..0xFAFF ||
-                block in 0x3040..0x30FF || block in 0xAC00..0xD7AF
-        }
-        if (hasCjk) text.map(Char::toString) else listOf(text)
-    }
-    val end = line.sungUntilMs ?: next ?: (line.timeMs + 4_000L)
-    val span = (end - line.timeMs).coerceAtLeast(parts.size.toLong())
-    return parts.mapIndexed { i, word ->
-        TimedWord(word, line.timeMs + span * i / parts.size)
-    }
-}
 
 private fun chart(lines: List<LyricLine>, w: Float, h: Float): List<Figure> {
     val figures = ArrayList<Figure>()
@@ -94,9 +73,9 @@ private fun chart(lines: List<LyricLine>, w: Float, h: Float): List<Figure> {
     lines.forEachIndexed { i, line ->
         if (line.text.isBlank()) return@forEachIndexed
         val next = lines.drop(i + 1).firstOrNull()?.timeMs
-        val units = lyricUnits(line, next)
+        val units = AetherWordTiming.units(line, next)
         if (units.isEmpty()) return@forEachIndexed
-        val end = line.sungUntilMs ?: line.words.lastOrNull()?.endMs ?: next ?: (line.timeMs + 4_000L)
+        val end = AetherWordTiming.end(line, next)
         val rnd = Random(i * 7919 + 17)
         if (n > 0) {
             heading = (heading + (rnd.nextFloat() - 0.5f) * 2.1f).coerceIn(-1.25f, 1.25f)
@@ -161,6 +140,7 @@ internal fun AetherConstellations(
     modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer()
+    val reduce = PlayerSettings.reduceAnimation.collectAsStateWithLifecycle().value
     BoxWithConstraints(modifier.background(Color.Black)) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
@@ -185,7 +165,7 @@ internal fun AetherConstellations(
         val zoom = remember(figures) { FluidValue(1f, ZoomSpring, unit = 1f / 400f) }
         var frame by remember { mutableLongStateOf(0L) }
         var seconds by remember { mutableFloatStateOf(0f) }
-        LaunchedEffect(figures, playing) {
+        LaunchedEffect(figures, playing, reduce) {
             var measuredUpTo = -1
             var base = position.value
             var baseAt = withFrameNanos { it }
@@ -208,13 +188,17 @@ internal fun AetherConstellations(
                     }
                 }
                 val target = figures.getOrNull(current)?.centre ?: Offset.Zero
-                camera.retarget(target)
-                camera.step(dt)
-                val speed = hypot(camera.velocity.x, camera.velocity.y)
-                zoom.retarget(1f - (speed / (w * 3.2f)).coerceIn(0f, 0.14f))
-                zoom.step(dt)
+                if (reduce) {
+                    camera.snap(target)
+                } else {
+                    camera.retarget(target)
+                    camera.step(dt)
+                    val speed = hypot(camera.velocity.x, camera.velocity.y)
+                    zoom.retarget(1f - (speed / (w * 3.2f)).coerceIn(0f, 0.14f))
+                    zoom.step(dt)
+                }
                 frame++
-                if (!playing && hypot(camera.velocity.x, camera.velocity.y) < 1f && zoom.resting) break
+                if (!playing && (reduce || (hypot(camera.velocity.x, camera.velocity.y) < 1f && zoom.resting))) break
             }
         }
         Canvas(Modifier.fillMaxSize()) {
