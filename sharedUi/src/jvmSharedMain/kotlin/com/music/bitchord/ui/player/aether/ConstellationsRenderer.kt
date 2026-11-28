@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.data.lyrics.LyricLine
+import com.music.bitchord.ui.player.PlayerSettings
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
