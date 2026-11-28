@@ -39,6 +39,12 @@ enum class LyricsPresentationMode(val label: String) {
     HANDWRITING("Handwriting"),
 }
 
+/** Background used by the dedicated AETHER lyrics presentation. */
+enum class AetherLyricsBackground(val label: String) {
+    BLURRED("Blurred artwork"),
+    DARK("AETHER dark"),
+}
+
 interface PlayerHost {
     val settings: PlayerSettingsSource
 
@@ -286,6 +292,7 @@ interface PlayerSettingsSource {
     val playerTheme: StateFlow<PlayerTheme>
     val lyricsBlur: StateFlow<Boolean>
     val lyricsPresentationMode: StateFlow<LyricsPresentationMode>
+    val aetherLyricsBackground: StateFlow<AetherLyricsBackground> get() = defaultAetherLyricsBackground
     val lyricsOffsetMs: StateFlow<Int>
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
     val meteredConnection: StateFlow<Boolean?>
@@ -338,6 +345,8 @@ interface PlayerSettingsSource {
 /** The player's name for the installed host's settings, read where AppSettings used to be. */
 internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
+
+private val defaultAetherLyricsBackground: StateFlow<AetherLyricsBackground> = MutableStateFlow(AetherLyricsBackground.DARK)
 
 private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
 
