@@ -24,49 +24,55 @@ internal class LineScript(
     companion object {
         const val MIN_CONNECTOR_MS = 240L
         const val OPEN_OUTRO_MS = 12_000L
+        const val PLAIN_STEP_MS = 6_000L
 
-        /**
-         * Builds the same phrase schedule AETHER uses: provider word stamps when present, otherwise
-         * AETHER's syllable-paced estimates inside each line's real time window.
-         */
         fun synced(lines: List<LyricLine>, durationMs: Long? = null): LineScript {
             val phrases = ArrayList<LinePhrase>()
-            lines.forEachIndexed { index, line ->
-                val text = line.text.trim()
-                if (text.isEmpty() || AetherWordTiming.words(line).isEmpty()) return@forEachIndexed
-                val next = lines.getOrNull(index + 1)?.timeMs?.takeIf { it > line.timeMs }
-                phrases += LinePhrase(
-                    line = index,
-                    text = text,
-                    startMs = line.timeMs,
-                    wordStarts = AetherWordTiming.starts(line, next).toLongArray(),
-                    endMs = AetherWordTiming.end(line, next),
-                    estimated = AetherWordTiming.isEstimated(line),
-                )
+            for (i in lines.indices) {
+                val line = lines[i]
+                if (AetherWordTiming.words(line).isEmpty()) continue
+                val next = lines.getOrNull(i + 1)?.timeMs?.takeIf { it > line.timeMs }
+                phrases += phrase(i, line, next)
             }
-
-            // Leave every connector a moment: a phrase sung right up to the next one finishes a
-            // little sooner, never later, so the next phrase still starts exactly on time.
-            for (index in 0 until phrases.size - 1) {
-                val previous = phrases[index]
-                val next = phrases[index + 1]
-                if (next.startMs - previous.endMs < MIN_CONNECTOR_MS) {
-                    val last = previous.wordStarts.last()
+            for (k in 0 until phrases.size - 1) {
+                val a = phrases[k]
+                val b = phrases[k + 1]
+                if (b.startMs - a.endMs < MIN_CONNECTOR_MS) {
+                    val last = a.wordStarts.last()
                     val end = maxOf(
-                        last + (previous.endMs - last) / 2,
-                        next.startMs - MIN_CONNECTOR_MS,
-                    ).coerceAtMost(next.startMs)
-                    phrases[index] = LinePhrase(
-                        previous.line,
-                        previous.text,
-                        previous.startMs,
-                        previous.wordStarts,
-                        maxOf(end, last),
-                        previous.estimated,
+                        last + (a.endMs - last) / 2,
+                        b.startMs - MIN_CONNECTOR_MS,
+                    ).coerceAtMost(b.startMs)
+                    phrases[k] = LinePhrase(
+                        a.line, a.text, a.startMs, a.wordStarts,
+                        maxOf(end, last), a.estimated,
                     )
                 }
             }
             return LineScript(phrases, durationMs?.takeIf { it > 0L }, timed = true)
+        }
+
+        /** AETHER's nominal-clock fallback for lyrics that have no timestamps. */
+        fun plain(lines: List<String>): LineScript {
+            val phrases = lines.mapIndexedNotNull { i, text ->
+                val line = LyricLine(i * PLAIN_STEP_MS + PLAIN_STEP_MS, text)
+                if (AetherWordTiming.words(line).isEmpty()) null
+                else phrase(i, line, line.timeMs + PLAIN_STEP_MS / 2)
+            }
+            return LineScript(phrases, null, timed = false)
+        }
+
+        /** AETHER's no-lyrics rendering: instrumental line art spans the whole track. */
+        fun instrumental(durationMs: Long?): LineScript =
+            LineScript(emptyList(), durationMs?.takeIf { it > 0L }, timed = true)
+
+        private fun phrase(index: Int, line: LyricLine, next: Long?): LinePhrase {
+            val starts = AetherWordTiming.starts(line, next)
+            val end = AetherWordTiming.end(line, next)
+            return LinePhrase(
+                index, line.text.trim(), line.timeMs,
+                starts.toLongArray(), end, AetherWordTiming.isEstimated(line),
+            )
         }
     }
 }
