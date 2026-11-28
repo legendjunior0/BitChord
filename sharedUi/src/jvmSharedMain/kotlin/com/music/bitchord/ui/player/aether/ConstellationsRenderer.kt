@@ -70,7 +70,7 @@ private fun lyricUnits(line: LyricLine, next: Long?): List<TimedWord> {
     val text = line.text.trim()
     if (text.isEmpty()) return emptyList()
     val parts = if (text.any { it.isWhitespace() }) {
-        text.split(Regex("""\\s+""")).filter(String::isNotBlank)
+        text.split(Regex("""\s+""")).filter(String::isNotBlank)
     } else {
         val hasCjk = text.any { ch ->
             val block = ch.code
@@ -208,15 +208,11 @@ internal fun AetherConstellations(
                     }
                 }
                 val target = figures.getOrNull(current)?.centre ?: Offset.Zero
-                if (false) {
-                    camera.snap(target)
-                } else {
-                    camera.retarget(target)
-                    camera.step(dt)
-                    val speed = hypot(camera.velocity.x, camera.velocity.y)
-                    zoom.retarget(1f - (speed / (w * 3.2f)).coerceIn(0f, 0.14f))
-                    zoom.step(dt)
-                }
+                camera.retarget(target)
+                camera.step(dt)
+                val speed = hypot(camera.velocity.x, camera.velocity.y)
+                zoom.retarget(1f - (speed / (w * 3.2f)).coerceIn(0f, 0.14f))
+                zoom.step(dt)
                 frame++
                 if (!playing && hypot(camera.velocity.x, camera.velocity.y) < 1f && zoom.resting) break
             }
