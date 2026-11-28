@@ -1796,6 +1796,7 @@ private fun AlternateLyricsPanel(
     lines: List<LyricLine>,
     trackKey: String,
     positionMs: Long,
+    durationMs: Long?,
     mode: LyricsPresentationMode,
     isPlaying: Boolean,
     modifier: Modifier,
@@ -1807,6 +1808,7 @@ private fun AlternateLyricsPanel(
         lines = lines,
         trackKey = trackKey,
         position = position,
+        durationMs = durationMs,
         mode = mode,
         isPlaying = isPlaying,
         modifier = modifier,
@@ -1853,16 +1855,27 @@ internal fun LyricsPanel(
      * read from its top edge leaves most of the screen below the words.
      */
     centerFocus: Boolean = false,
+    /** Full track duration, used by AETHER's continuous-line coda. */
+    durationMs: Long? = null,
     modifier: Modifier = Modifier,
 ) {
     val panelPlaying = isPlaying && active
     val clock = rememberLyricClock(trackKey, playhead, isPlaying, active)
     val lyricsPresentationMode by PlayerSettings.lyricsPresentationMode.collectAsStateWithLifecycle()
-    if (lyricsPresentationMode != LyricsPresentationMode.ORIGINAL && lines.isNotEmpty()) {
+    val hasTimedLyrics = remember(lines) {
+        lines.any { it.timeMs > 0L || it.words.isNotEmpty() || it.sungUntilMs != null }
+    }
+    val canUseSelectedRenderer = when (lyricsPresentationMode) {
+        LyricsPresentationMode.ORIGINAL -> false
+        LyricsPresentationMode.CONSTELLATIONS -> hasTimedLyrics
+        LyricsPresentationMode.HANDWRITING -> lines.isNotEmpty()
+    }
+    if (canUseSelectedRenderer) {
         AlternateLyricsPanel(
             lines = lines,
             trackKey = trackKey,
             positionMs = clock.longValue,
+            durationMs = durationMs,
             mode = lyricsPresentationMode,
             isPlaying = panelPlaying,
             modifier = modifier,
