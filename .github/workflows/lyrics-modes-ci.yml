@@ -48,16 +48,16 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Compile, lint, test and assemble
-        run: ./gradlew --no-daemon --stacktrace --warning-mode all clean lintDevDebug testDevDebugUnitTest assembleDevDebug
+        run: ./gradlew --no-daemon --stacktrace --warning-mode all clean lintDevDebug testDevDebugUnitTest assembleDevRelease
 
       - name: Upload APK and diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: bitchord-lyrics-modes-${{ github.sha }}
+          name: bitchord-lyrics-modes-arm64-release-${{ github.sha }}
           if-no-files-found: warn
           path: |
-            app/build/outputs/apk/dev/debug/*.apk
+            app/build/outputs/apk/dev/release/*.apk
             app/build/reports/lint-results-devDebug.html
             app/build/reports/tests/testDevDebugUnitTest/
             app/build/outputs/logs/
