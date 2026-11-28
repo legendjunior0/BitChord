@@ -267,6 +267,7 @@ fun SettingsScreen(
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
+    val lyricsDisplayMode by AppSettings.lyricsDisplayMode.collectAsStateWithLifecycle()
     val hideLyricsPreview by AppSettings.hideLyricsPreview.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
@@ -354,6 +355,7 @@ fun SettingsScreen(
     var exportStatus by remember { mutableStateOf<String?>(null) }
     var importStatus by remember { mutableStateOf<String?>(null) }
     var confirmImport by remember { mutableStateOf(false) }
+    var showLyricsDisplayModePicker by remember { mutableStateOf(false) }
     var confirmClearSongCache by remember { mutableStateOf(false) }
     var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
     var showPerformanceWarning by remember { mutableStateOf(false) }
@@ -1415,6 +1417,16 @@ fun SettingsScreen(
             // sources are third-party services being reached on the user's
             // connection — which is the part worth being able to narrow.
             if (syncedLyrics) {
+                val lyricsAppearanceTitle = "Lyrics appearance"
+                row(lyricsAppearanceTitle, "lyrics", "constellations", "handwriting", "display mode") {
+                    SettingsRow(
+                        icon = SfIcons.Draw,
+                        title = lyricsAppearanceTitle,
+                        subtitle = lyricsDisplayMode.label,
+                        trailing = { Chevron() },
+                        onClick = { showLyricsDisplayModePicker = true },
+                    )
+                }
                 val lyricsBlurTitle = stringResource(R.string.blur_unfocused_lyrics)
                 row(lyricsBlurTitle, "lyrics", "blur") {
                     SettingsRow(
@@ -2059,6 +2071,35 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { confirmImport = false }) {
                     Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (showLyricsDisplayModePicker) {
+        AlertDialog(
+            onDismissRequest = { showLyricsDisplayModePicker = false },
+            title = { Text("Lyrics appearance") },
+            text = {
+                Column {
+                    LyricsDisplayMode.entries.forEach { mode ->
+                        TextButton(
+                            onClick = {
+                                AppSettings.setLyricsDisplayMode(mode)
+                                showLyricsDisplayModePicker = false
+                            },
+                        ) {
+                            Text(
+                                text = if (mode == lyricsDisplayMode) "✓  \${mode.label}" else mode.label,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLyricsDisplayModePicker = false }) {
+                    Text(stringResource(R.string.close))
                 }
             },
         )
