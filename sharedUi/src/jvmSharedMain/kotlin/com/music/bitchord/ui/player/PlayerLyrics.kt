@@ -3089,9 +3089,15 @@ private fun CurrentLyricLine(
         modifier = modifier
             .then(if (glow > 0.01f) Modifier else Modifier.clip(RoundedCornerShape(8.dp)))
             .clickable(onClick = onClick)
-            .pointerInput(presentationMode, trackKey) {
-                detectTapGestures(onDoubleTap = { if (presentationMode != LyricsPresentationMode.ORIGINAL) onDoubleTap() })
-            }
+            .then(
+                if (presentationMode != LyricsPresentationMode.ORIGINAL) {
+                    Modifier.pointerInput(presentationMode, trackKey) {
+                        detectTapGestures(onDoubleTap = { onDoubleTap() })
+                    }
+                } else {
+                    Modifier
+                },
+            )
             .padding(vertical = 4.dp),
     ) {
         if (instrumental) {
