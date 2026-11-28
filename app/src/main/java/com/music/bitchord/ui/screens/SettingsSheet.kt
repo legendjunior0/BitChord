@@ -175,7 +175,7 @@ import com.music.bitchord.data.settings.AppFont
 import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.playback.AudioCache
-import com.music.bitchord.ui.player.LyricsDisplayMode
+import com.music.bitchord.ui.player.LyricsPresentationMode
 import com.music.bitchord.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -268,7 +268,7 @@ fun SettingsScreen(
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
-    val lyricsDisplayMode by AppSettings.lyricsDisplayMode.collectAsStateWithLifecycle()
+    val lyricsPresentationMode by AppSettings.lyricsPresentationMode.collectAsStateWithLifecycle()
     val hideLyricsPreview by AppSettings.hideLyricsPreview.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
@@ -356,7 +356,7 @@ fun SettingsScreen(
     var exportStatus by remember { mutableStateOf<String?>(null) }
     var importStatus by remember { mutableStateOf<String?>(null) }
     var confirmImport by remember { mutableStateOf(false) }
-    var showLyricsDisplayModePicker by remember { mutableStateOf(false) }
+    var showLyricsPresentationModePicker by remember { mutableStateOf(false) }
     var confirmClearSongCache by remember { mutableStateOf(false) }
     var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
     var showPerformanceWarning by remember { mutableStateOf(false) }
@@ -1423,9 +1423,9 @@ fun SettingsScreen(
                     SettingsRow(
                         icon = SfIcons.Draw,
                         title = lyricsAppearanceTitle,
-                        subtitle = lyricsDisplayMode.label,
+                        subtitle = lyricsPresentationMode.label,
                         trailing = { Chevron() },
-                        onClick = { showLyricsDisplayModePicker = true },
+                        onClick = { showLyricsPresentationModePicker = true },
                     )
                 }
                 val lyricsBlurTitle = stringResource(R.string.blur_unfocused_lyrics)
@@ -2077,21 +2077,21 @@ fun SettingsScreen(
         )
     }
 
-    if (showLyricsDisplayModePicker) {
+    if (showLyricsPresentationModePicker) {
         AlertDialog(
-            onDismissRequest = { showLyricsDisplayModePicker = false },
+            onDismissRequest = { showLyricsPresentationModePicker = false },
             title = { Text("Lyrics appearance") },
             text = {
                 Column {
-                    LyricsDisplayMode.entries.forEach { mode ->
+                    LyricsPresentationMode.entries.forEach { mode ->
                         TextButton(
                             onClick = {
-                                AppSettings.setLyricsDisplayMode(mode)
-                                showLyricsDisplayModePicker = false
+                                AppSettings.setLyricsPresentationMode(mode)
+                                showLyricsPresentationModePicker = false
                             },
                         ) {
                             Text(
-                                text = if (mode == lyricsDisplayMode) "✓  \${mode.label}" else mode.label,
+                                text = if (mode == lyricsPresentationMode) "✓  ${mode.label}" else mode.label,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
@@ -2099,7 +2099,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showLyricsDisplayModePicker = false }) {
+                TextButton(onClick = { showLyricsPresentationModePicker = false }) {
                     Text("Close")
                 }
             },
