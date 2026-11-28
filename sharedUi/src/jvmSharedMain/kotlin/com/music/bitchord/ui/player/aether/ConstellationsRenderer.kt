@@ -37,6 +37,10 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
+import org.jetbrains.compose.resources.Font
+import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.eb_garamond
+import com.music.bitchord.sharedui.resources.montserrat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
@@ -141,6 +145,15 @@ internal fun AetherConstellations(
     modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer()
+    // AETHER uses EB Garamond for the large singing words and Montserrat for the settled labels.
+    val bigFont = FontFamily(Font(Res.font.eb_garamond, FontWeight.Medium))
+    val smallFont = FontFamily(Font(Res.font.montserrat, FontWeight.Medium))
+    val bigStyle = remember(bigFont) {
+        TextStyle(fontFamily = bigFont, fontWeight = FontWeight.Medium, fontSize = 34.sp, lineHeight = 38.sp)
+    }
+    val smallStyle = remember(smallFont) {
+        TextStyle(fontFamily = smallFont, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 12.sp)
+    }
     val reduce = PlayerSettings.reduceAnimation.collectAsStateWithLifecycle().value
     BoxWithConstraints(modifier.background(Color.Black)) {
         val w = constraints.maxWidth.toFloat()
@@ -183,8 +196,8 @@ internal fun AetherConstellations(
                     measuredUpTo = current
                     for (fi in current..minOf(current + 1, figures.lastIndex)) {
                         figures[fi].stars.forEach { star ->
-                            label(measurer, labels, star.word, big = true, density = density)
-                            label(measurer, labels, star.reading, big = false, density = density)
+                            label(measurer, labels, star.word, big = true, density = density, bigStyle = bigStyle, smallStyle = smallStyle)
+                            label(measurer, labels, star.reading, big = false, density = density, bigStyle = bigStyle, smallStyle = smallStyle)
                         }
                     }
                 }
@@ -228,7 +241,7 @@ internal fun AetherConstellations(
                         fi < current -> 0.28f / (current - fi)
                         else -> 0f
                     }
-                    if (alpha > 0.01f) drawFigure(f, fi == current, t, alpha, origin, measurer, labels, sprites)
+                    if (alpha > 0.01f) drawFigure(f, fi == current, t, alpha, origin, measurer, labels, sprites, bigStyle, smallStyle)
                 }
             }
         }
@@ -244,6 +257,8 @@ private fun DrawScope.drawFigure(
     measurer: TextMeasurer,
     labels: HashMap<String, TextLayoutResult>,
     sprites: Sprites,
+    bigStyle: TextStyle,
+    smallStyle: TextStyle,
 ) {
     val shown = if (live) f.stars.count { it.start <= t } else f.stars.size
     if (shown == 0) return
@@ -262,7 +277,7 @@ private fun DrawScope.drawFigure(
         val at = origin + s.at
         val over = if (j + 1 < shown) f.stars[j + 1].start else if (live && t >= f.end) f.end else Long.MAX_VALUE
         val singing = live && t < over
-        val small = label(measurer, labels, s.reading, big = false, density = this)
+        val small = label(measurer, labels, s.reading, big = false, density = this, bigStyle = bigStyle, smallStyle = smallStyle)
         if (singing) {
             val since = t - s.start
             val pop = PopSpring.progress(since)
@@ -270,7 +285,7 @@ private fun DrawScope.drawFigure(
             val seen = FadeSpring.progress(since)
             stamp(sprites.glow, at, 190.dp.toPx(), 0.075f * seen)
             stamp(sprites.cross, at, 42.dp.toPx() * (1.6f - 0.6f * bloom), 1f)
-            val big = label(measurer, labels, s.word, big = true, density = this)
+            val big = label(measurer, labels, s.word, big = true, density = this, bigStyle = bigStyle, smallStyle = smallStyle)
             val grow = 0.72f + 0.28f * pop
             val rise = (1f - pop) * 10.dp.toPx()
             scale(grow, grow, pivot = at) {
@@ -300,17 +315,16 @@ private fun DrawScope.drawFigure(
     }
 }
 
-private val BigWord = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = 34.sp, lineHeight = 38.sp)
-private val SmallWord = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 12.sp)
-
 private fun label(
     measurer: TextMeasurer,
     cache: HashMap<String, TextLayoutResult>,
     word: String,
     big: Boolean,
     density: Density,
+    bigStyle: TextStyle,
+    smallStyle: TextStyle,
 ): TextLayoutResult = cache.getOrPut((if (big) "B" else "s") + word) {
-    measurer.measure(word, if (big) BigWord else SmallWord, density = density)
+    measurer.measure(word, if (big) bigStyle else smallStyle, density = density)
 }
 
 private fun DrawScope.drawLightCross(intensity: Float = 1f, centre: Offset = center, extent: Float = size.minDimension) {
