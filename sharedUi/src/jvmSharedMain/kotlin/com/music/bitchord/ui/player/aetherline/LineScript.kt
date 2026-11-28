@@ -29,7 +29,7 @@ internal class LineScript(
             lines.forEachIndexed { index, line ->
                 val text = line.text.trim()
                 if (text.isEmpty()) return@forEachIndexed
-                val words = text.split(Regex("""\\s+""")).filter(String::isNotBlank)
+                val words = text.split(Regex("""\s+""")).filter(String::isNotBlank)
                 if (words.isEmpty()) return@forEachIndexed
                 val next = lines.getOrNull(index + 1)?.timeMs?.takeIf { it > line.timeMs }
                 val naturalEnd = line.words.lastOrNull()?.endMs
