@@ -105,6 +105,7 @@ jobs:
           path: |
             /usr/local/lib/android/sdk/platforms/android-37.0
             /usr/local/lib/android/sdk/build-tools/37.0.0
+            /usr/local/lib/android/sdk/cmake/3.22.1
           key: android-37-sdk-${{ runner.os }}-v1
 
       - name: Install Android 17 SDK
@@ -112,7 +113,7 @@ jobs:
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" --channel=3 --install "platforms;android-37.0" "build-tools;37.0.0"
+          "$SDKMANAGER" --channel=3 --install "platforms;android-37.0" "build-tools;37.0.0" "cmake;3.22.1"
 
       - name: Link Android 17 preview platform
         run: |
