@@ -1796,7 +1796,7 @@ private fun AlternateLyricsPanel(
     lines: List<LyricLine>,
     trackKey: String,
     positionMs: Long,
-    mode: LyricsDisplayMode,
+    mode: LyricsPresentationMode,
     modifier: Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -1816,19 +1816,19 @@ private fun AlternateLyricsPanel(
             key = { index, lyric -> "$trackKey-$index-\${lyric.timeMs}" },
         ) { index, lyric ->
             when (mode) {
-                LyricsDisplayMode.CONSTELLATIONS -> ConstellationLyricLine(
+                LyricsPresentationMode.CONSTELLATIONS -> ConstellationLyricLine(
                     line = lyric,
                     index = index,
                     activeLine = activeLine,
                     positionMs = positionMs,
                 )
-                LyricsDisplayMode.HANDWRITING -> HandwritingLyricLine(
+                LyricsPresentationMode.HANDWRITING -> HandwritingLyricLine(
                     line = lyric,
                     index = index,
                     lines = lines,
                     positionMs = positionMs,
                 )
-                LyricsDisplayMode.ORIGINAL -> Unit
+                LyricsPresentationMode.ORIGINAL -> Unit
             }
         }
     }
@@ -2019,13 +2019,13 @@ internal fun LyricsPanel(
 ) {
     val panelPlaying = isPlaying && active
     val clock = rememberLyricClock(trackKey, playhead, isPlaying, active)
-    val lyricsDisplayMode by PlayerSettings.lyricsDisplayMode.collectAsStateWithLifecycle()
-    if (lyricsDisplayMode != LyricsDisplayMode.ORIGINAL) {
+    val lyricsPresentationMode by PlayerSettings.lyricsPresentationMode.collectAsStateWithLifecycle()
+    if (lyricsPresentationMode != LyricsPresentationMode.ORIGINAL && lines.isNotEmpty()) {
         AlternateLyricsPanel(
             lines = lines,
             trackKey = trackKey,
             positionMs = clock.longValue,
-            mode = lyricsDisplayMode,
+            mode = lyricsPresentationMode,
             modifier = modifier,
         )
         return
