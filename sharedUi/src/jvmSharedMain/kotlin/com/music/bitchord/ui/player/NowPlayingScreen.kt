@@ -1190,6 +1190,7 @@ fun NowPlayingScreen(
     var lyricsOpen by remember {
         mutableStateOf(restoredPlayerScreen == LastPlayerScreen.LYRICS)
     }
+    var openAetherFullscreen by remember { mutableStateOf(false) }
     val queueSlide = remember { mutableFloatStateOf(0f) }
     // Expensive, song-scoped preparation is deliberately staggered. The small
     // backdrop decode runs after the track hand-off has settled; lyrics and
@@ -4367,6 +4368,8 @@ fun NowPlayingScreen(
                                         subLines = lyricsTranslation.subLines,
                                         displayLines = lyricsTranslation.displayedLyrics,
                                         title = song.title,
+                                        openFullscreen = openAetherFullscreen,
+                                        onFullscreenOpened = { openAetherFullscreen = false },
                                         romanizationControl = {
                                             RomanizationToggleButton(
                                                 state = lyricsTranslation.romanizationState,
@@ -4625,6 +4628,12 @@ fun NowPlayingScreen(
                             // the queue behind it the same way the "Up next" glyph
                             // closes lyrics behind the queue.
                             onClick = openLyrics,
+                            onDoubleTap = {
+                                if (PlayerSettings.lyricsPresentationMode.value != LyricsPresentationMode.ORIGINAL) {
+                                    openLyrics()
+                                    openAetherFullscreen = true
+                                }
+                            },
                         )
                     }
                     if (!lyricsOpen && !syncedLyricsEnabled) {
