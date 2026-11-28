@@ -1,8 +1,9 @@
 // Adapted from AETHER's GPL-3.0 Continuous Line lyrics renderer.
-// BitChord adaptation: consumes BitChord LyricLine/LyricWord timing directly.
+// Original project: https://github.com/GHOSTxASR/AETHER
 package com.music.bitchord.ui.player.aetherline
 
 import com.music.bitchord.data.lyrics.LyricLine
+import com.music.bitchord.ui.player.aether.AetherWordTiming
 
 internal class LinePhrase(
     val line: Int,
@@ -24,40 +25,48 @@ internal class LineScript(
         const val MIN_CONNECTOR_MS = 240L
         const val OPEN_OUTRO_MS = 12_000L
 
-        fun synced(lines: List<LyricLine>): LineScript {
+        /**
+         * Builds the same phrase schedule AETHER uses: provider word stamps when present, otherwise
+         * AETHER's syllable-paced estimates inside each line's real time window.
+         */
+        fun synced(lines: List<LyricLine>, durationMs: Long? = null): LineScript {
             val phrases = ArrayList<LinePhrase>()
             lines.forEachIndexed { index, line ->
                 val text = line.text.trim()
-                if (text.isEmpty()) return@forEachIndexed
-                val words = text.split(Regex("""\s+""")).filter(String::isNotBlank)
-                if (words.isEmpty()) return@forEachIndexed
+                if (text.isEmpty() || AetherWordTiming.words(line).isEmpty()) return@forEachIndexed
                 val next = lines.getOrNull(index + 1)?.timeMs?.takeIf { it > line.timeMs }
-                val naturalEnd = line.words.lastOrNull()?.endMs
-                    ?: line.sungUntilMs
-                    ?: next
-                    ?: (line.timeMs + 6_000L)
-                val end = maxOf(line.timeMs + 1L, naturalEnd)
-                val starts = if (line.words.size == words.size) {
-                    line.words.map { it.startMs }.toLongArray()
-                } else {
-                    val span = (end - line.timeMs).coerceAtLeast(words.size.toLong())
-                    LongArray(words.size) { word ->
-                        line.timeMs + (span * word / words.size)
-                    }
-                }
-                phrases += LinePhrase(index, text, line.timeMs, starts, end, !line.isWordSynced)
+                phrases += LinePhrase(
+                    line = index,
+                    text = text,
+                    startMs = line.timeMs,
+                    wordStarts = AetherWordTiming.starts(line, next).toLongArray(),
+                    endMs = AetherWordTiming.end(line, next),
+                    estimated = AetherWordTiming.isEstimated(line),
+                )
             }
-            for (i in 0 until phrases.lastIndex) {
-                val a = phrases[i]
-                val b = phrases[i + 1]
-                if (b.startMs - a.endMs < MIN_CONNECTOR_MS) {
-                    val last = a.wordStarts.lastOrNull() ?: a.startMs
-                    val shortened = maxOf(last, minOf(a.endMs, b.startMs - MIN_CONNECTOR_MS))
-                    phrases[i] = LinePhrase(a.line, a.text, a.startMs, a.wordStarts, shortened, a.estimated)
+
+            // Leave every connector a moment: a phrase sung right up to the next one finishes a
+            // little sooner, never later, so the next phrase still starts exactly on time.
+            for (index in 0 until phrases.size - 1) {
+                val previous = phrases[index]
+                val next = phrases[index + 1]
+                if (next.startMs - previous.endMs < MIN_CONNECTOR_MS) {
+                    val last = previous.wordStarts.last()
+                    val end = maxOf(
+                        last + (previous.endMs - last) / 2,
+                        next.startMs - MIN_CONNECTOR_MS,
+                    ).coerceAtMost(next.startMs)
+                    phrases[index] = LinePhrase(
+                        previous.line,
+                        previous.text,
+                        previous.startMs,
+                        previous.wordStarts,
+                        maxOf(end, last),
+                        previous.estimated,
+                    )
                 }
             }
-            val end = phrases.lastOrNull()?.endMs?.plus(OPEN_OUTRO_MS)
-            return LineScript(phrases, end, timed = lines.any { it.isWordSynced })
+            return LineScript(phrases, durationMs?.takeIf { it > 0L }, timed = true)
         }
     }
 }
