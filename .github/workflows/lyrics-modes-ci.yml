@@ -32,11 +32,13 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android 17 SDK and native build tools
-        run: sdkmanager "platforms;android-37" "build-tools;37.0.0" "cmake;3.22.1"
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platforms;android-37" "build-tools;37.0.0" "cmake;3.22.1"
 
       - name: Prepare Gradle
         run: chmod +x ./gradlew
