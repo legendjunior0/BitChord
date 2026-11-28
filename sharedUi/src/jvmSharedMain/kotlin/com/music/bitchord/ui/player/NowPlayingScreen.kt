@@ -2659,6 +2659,24 @@ fun NowPlayingScreen(
                                 LyricsPanel(
                                     lines = lyrics.orEmpty(),
                                     subLines = lyricsTranslation.subLines,
+                                    displayLines = lyricsTranslation.displayedLyrics,
+                                    title = song.title,
+                                    romanizationControl = {
+                                        RomanizationToggleButton(
+                                            state = lyricsTranslation.romanizationState,
+                                            showingRomanization = lyricsTranslation.showingRomanization,
+                                            enabled = !lyrics.isNullOrEmpty(),
+                                            onClick = lyricsTranslation.toggleRomanization,
+                                        )
+                                    },
+                                    translationControl = {
+                                        TranslationToggleButton(
+                                            state = lyricsTranslation.translationState,
+                                            showingTranslation = lyricsTranslation.showingTranslation,
+                                            enabled = !lyrics.isNullOrEmpty(),
+                                            onClick = lyricsTranslation.toggleTranslation,
+                                        )
+                                    },
                                     trackKey = song.videoId,
                                     durationMs = durationMs,
                                     playhead = lyricsPlayhead,
@@ -4347,6 +4365,24 @@ fun NowPlayingScreen(
                                     LyricsPanel(
                                         lines = lyrics.orEmpty(),
                                         subLines = lyricsTranslation.subLines,
+                                        displayLines = lyricsTranslation.displayedLyrics,
+                                        title = song.title,
+                                        romanizationControl = {
+                                            RomanizationToggleButton(
+                                                state = lyricsTranslation.romanizationState,
+                                                showingRomanization = lyricsTranslation.showingRomanization,
+                                                enabled = !lyrics.isNullOrEmpty(),
+                                                onClick = lyricsTranslation.toggleRomanization,
+                                            )
+                                        },
+                                        translationControl = {
+                                            TranslationToggleButton(
+                                                state = lyricsTranslation.translationState,
+                                                showingTranslation = lyricsTranslation.showingTranslation,
+                                                enabled = !lyrics.isNullOrEmpty(),
+                                                onClick = lyricsTranslation.toggleTranslation,
+                                            )
+                                        },
                                         trackKey = song.videoId,
                                         durationMs = durationMs,
                                         playhead = lyricsPlayhead,
