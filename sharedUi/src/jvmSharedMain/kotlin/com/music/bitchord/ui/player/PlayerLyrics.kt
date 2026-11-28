@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
@@ -15,6 +16,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -1807,6 +1809,7 @@ private fun AlternateLyricsPanel(
     isPlaying: Boolean,
     displayLines: List<LyricLine>?,
     title: String,
+    footer: String,
     romanizationControl: @Composable () -> Unit,
     translationControl: @Composable () -> Unit,
     openFullscreen: Boolean,
@@ -1860,11 +1863,21 @@ private fun AlternateLyricsPanel(
                     darkBackground = darkBackground,
                     modifier = Modifier.fillMaxSize(),
                 )
+                AnimatedVisibility(
+                    visible = true,
+                    enter = fadeIn(tween(320)) + slideInVertically(tween(420)) { -it / 5 },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
                 Column(
                     Modifier.align(Alignment.TopCenter).padding(top = 44.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Spacer(Modifier.height(22.dp))
+                    Box(
+                        Modifier.size(width = 56.dp, height = 4.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.White.copy(alpha = 0.38f)),
+                    )
+                    Spacer(Modifier.height(18.dp))
                     Text(
                         text = title.uppercase(),
                         style = MaterialTheme.typography.labelMedium,
@@ -1872,13 +1885,21 @@ private fun AlternateLyricsPanel(
                         maxLines = 1,
                     )
                 }
+                Column(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(footer.uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.42f))
+                    Spacer(Modifier.height(14.dp))
                 Row(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
+                    Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     romanizationControl()
                     translationControl()
+                }
+                }
                 }
             }
         }
@@ -1897,6 +1918,7 @@ internal fun LyricsPanel(
     /** Lyrics after the active romanization/translation choice, for custom renderers. */
     displayLines: List<LyricLine>? = null,
     title: String = "",
+    footer: String = "Words · word by word",
     romanizationControl: @Composable () -> Unit = {},
     translationControl: @Composable () -> Unit = {},
     openFullscreen: Boolean = false,
@@ -1959,6 +1981,7 @@ internal fun LyricsPanel(
             isPlaying = panelPlaying,
             displayLines = displayLines,
             title = title,
+            footer = footer,
             romanizationControl = romanizationControl,
             translationControl = translationControl,
             openFullscreen = openFullscreen,
