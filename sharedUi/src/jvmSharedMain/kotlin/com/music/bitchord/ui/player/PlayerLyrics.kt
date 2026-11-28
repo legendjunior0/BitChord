@@ -25,6 +25,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.DragInteraction
@@ -105,6 +106,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.ui.unit.LayoutDirection
@@ -128,6 +130,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.sharedui.resources.*
@@ -1799,20 +1803,76 @@ private fun AlternateLyricsPanel(
     durationMs: Long?,
     mode: LyricsPresentationMode,
     isPlaying: Boolean,
+    displayLines: List<LyricLine>?,
+    title: String,
+    romanizationControl: @Composable () -> Unit,
+    translationControl: @Composable () -> Unit,
     modifier: Modifier,
 ) {
     // Keep the renderer's frame loop attached to the same interpolated playhead
     // the Original mode uses, rather than restarting animation on UI recomposition.
     val position = rememberUpdatedState(positionMs)
-    AetherLyricsRenderer(
-        lines = lines,
-        trackKey = trackKey,
-        position = position,
-        durationMs = durationMs,
-        mode = mode,
-        isPlaying = isPlaying,
-        modifier = modifier,
-    )
+    val background by PlayerSettings.aetherLyricsBackground.collectAsStateWithLifecycle()
+    val darkBackground = background == AetherLyricsBackground.DARK
+    var fullScreen by remember(trackKey, mode) { mutableStateOf(false) }
+    val shownLines = displayLines ?: lines
+    Box(
+        modifier = modifier.pointerInput(trackKey, mode) {
+            detectTapGestures(onDoubleTap = { fullScreen = true })
+        },
+    ) {
+        AetherLyricsRenderer(
+            lines = shownLines,
+            trackKey = trackKey,
+            position = position,
+            durationMs = durationMs,
+            mode = mode,
+            isPlaying = isPlaying,
+            darkBackground = false,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+    if (fullScreen) {
+        Dialog(
+            onDismissRequest = { fullScreen = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            Box(
+                Modifier.fillMaxSize().background(if (darkBackground) Color.Black else Color.Transparent),
+            ) {
+                AetherLyricsRenderer(
+                    lines = shownLines,
+                    trackKey = trackKey,
+                    position = position,
+                    durationMs = durationMs,
+                    mode = mode,
+                    isPlaying = isPlaying,
+                    darkBackground = darkBackground,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Column(
+                    Modifier.align(Alignment.TopCenter).padding(top = 44.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(Modifier.height(22.dp))
+                    Text(
+                        text = title.uppercase(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.58f),
+                        maxLines = 1,
+                    )
+                }
+                Row(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    romanizationControl()
+                    translationControl()
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -1824,6 +1884,11 @@ internal fun LyricsPanel(
      * under each original line. Null shows the originals alone.
      */
     subLines: List<LyricLine>? = null,
+    /** Lyrics after the active romanization/translation choice, for custom renderers. */
+    displayLines: List<LyricLine>? = null,
+    title: String = "",
+    romanizationControl: @Composable () -> Unit = {},
+    translationControl: @Composable () -> Unit = {},
     trackKey: String,
     playhead: LyricPlayhead,
     /** Whether a lookup for this track is still in flight. */
@@ -1880,6 +1945,10 @@ internal fun LyricsPanel(
             durationMs = durationMs,
             mode = lyricsPresentationMode,
             isPlaying = panelPlaying,
+            displayLines = displayLines,
+            title = title,
+            romanizationControl = romanizationControl,
+            translationControl = translationControl,
             modifier = modifier,
         )
         return
