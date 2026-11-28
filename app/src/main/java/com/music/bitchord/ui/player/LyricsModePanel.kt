@@ -71,8 +71,8 @@ private fun ConstellationLyricsPanel(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(contentHeight)
             .verticalScroll(scroll)
+            .height(contentHeight)
             .pointerInput(lines, rowHeight) {
                 detectTapGestures { tap ->
                     val index = (tap.y / rowHeight).toInt().coerceIn(lines.indices)
@@ -164,8 +164,8 @@ private fun HandwritingLyricsPanel(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(contentHeight)
             .verticalScroll(scroll)
+            .height(contentHeight)
             .pointerInput(lines, rowHeight) {
                 detectTapGestures { tap ->
                     val index = (tap.y / rowHeight).toInt().coerceIn(lines.indices)
