@@ -295,7 +295,7 @@ private fun DrawScope.drawFigure(
                     drawText(big, color = Color.White, topLeft = at + Offset(-big.size.width / 2f, -big.size.height - 14.dp.toPx()), alpha = (1f - settled) * alpha)
                 }
             }
-            drawText(small, color = Color.White.copy(alpha = 0.48f), topLeft = at + Offset(5.dp.toPx(), 4.dp.toPx()), alpha = 0.9f * alpha * settled)
+            drawText(small, color = Color(0xFF9A9A9A), topLeft = at + Offset(5.dp.toPx(), 4.dp.toPx()), alpha = 0.9f * alpha * settled)
         }
     }
 }
