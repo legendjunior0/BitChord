@@ -10,6 +10,12 @@ on:
       - main
       - feature/three-lyrics-modes-v1.10
   workflow_dispatch:
+    inputs:
+      run_verification:
+        description: Run the slower lint and unit-test checks
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,10 +24,13 @@ concurrency:
   group: lyrics-modes-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  ANDROID_HOME: /usr/local/lib/android/sdk
+
 jobs:
-  verify-and-build:
+  build-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,16 +40,26 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
+
+      - name: Restore Android 17 SDK cache
+        id: android-sdk-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/platforms/android-37.0
+            /usr/local/lib/android/sdk/build-tools/37.0.0
+            /usr/local/lib/android/sdk/cmake/3.22.1
+          key: android-37-sdk-${{ runner.os }}-v1
 
       - name: Install Android 17 SDK and native build tools
-        env:
-          ANDROID_HOME: /usr/local/lib/android/sdk
+        if: steps.android-sdk-cache.outputs.cache-hit != 'true'
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" --channel=3 --install "platforms;android-37.0" "build-tools;37.0.0" "cmake;3.22.1"
-          # SDK Manager publishes the preview as android-37.0; AGP resolves compileSdk 37 as android-37.
+
+      - name: Link Android 17 preview platform
+        run: |
           if [ -d "$ANDROID_HOME/platforms/android-37.0" ] && [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
             ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
           fi
@@ -48,26 +67,79 @@ jobs:
       - name: Prepare Gradle
         run: chmod +x ./gradlew
 
+      - name: Configure Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-cleanup: on-success
+
       - name: Assemble optimized ARM64 APK
-        run: ./gradlew --no-daemon --stacktrace --warning-mode all -PbitchordApkAbis=arm64-v8a -PbitchordUniversalApk=false clean assembleDevBenchmark
+        run: ./gradlew --stacktrace --warning-mode summary --build-cache --parallel --max-workers=2 -PbitchordApkAbis=arm64-v8a -PbitchordUniversalApk=false assembleDevBenchmark
 
-      # Existing upstream lint debt is substantial (327 baseline errors).
-      - name: Run lint diagnostics
-        continue-on-error: true
-        run: ./gradlew --no-daemon lintDevBenchmark
-
-      # Existing upstream locale catalogues currently fail coverage tests.
-      - name: Run unit tests
-        continue-on-error: true
-        run: ./gradlew --no-daemon testDevBenchmarkUnitTest
-
-      - name: Upload ARM64 APK and diagnostics
+      - name: Upload ARM64 APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: bitchord-v1.10-lyrics-modes-arm64-${{ github.sha }}
+          if-no-files-found: error
+          path: app/build/outputs/apk/dev/benchmark/*.apk
+          retention-days: 14
+
+  verify:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_verification)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Restore Android 17 SDK cache
+        id: android-sdk-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/platforms/android-37.0
+            /usr/local/lib/android/sdk/build-tools/37.0.0
+          key: android-37-sdk-${{ runner.os }}-v1
+
+      - name: Install Android 17 SDK
+        if: steps.android-sdk-cache.outputs.cache-hit != 'true'
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --channel=3 --install "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Link Android 17 preview platform
+        run: |
+          if [ -d "$ANDROID_HOME/platforms/android-37.0" ] && [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
+            ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
+          fi
+
+      - name: Prepare Gradle
+        run: chmod +x ./gradlew
+
+      - name: Configure Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-cleanup: on-success
+
+      # These legacy diagnostics are intentionally isolated from APK delivery.
+      # --continue lets both suites report even when one has existing baseline debt.
+      - name: Run lint and unit tests
+        continue-on-error: true
+        run: ./gradlew --continue --build-cache --parallel --max-workers=2 lintDevBenchmark testDevBenchmarkUnitTest
+
+      - name: Upload verification reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bitchord-verification-${{ github.sha }}
           if-no-files-found: warn
           path: |
-            app/build/outputs/apk/dev/benchmark/*.apk
             app/build/reports/lint-results-devBenchmark.html
             app/build/reports/tests/testDevBenchmarkUnitTest/
