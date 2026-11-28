@@ -10,6 +10,7 @@ internal expect fun AetherLyricsRenderer(
     lines: List<LyricLine>,
     trackKey: String,
     position: State<Long>,
+    durationMs: Long?,
     mode: LyricsPresentationMode,
     isPlaying: Boolean,
     modifier: Modifier,
