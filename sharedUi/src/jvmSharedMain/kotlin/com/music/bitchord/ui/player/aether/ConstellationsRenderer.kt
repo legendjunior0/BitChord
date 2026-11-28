@@ -304,7 +304,7 @@ private fun DrawScope.drawFigure(
             val settled = if (since == Long.MAX_VALUE) 1f else FadeSpring.progress(since)
             stamp(sprites.cross, at, 17.dp.toPx() + 20.dp.toPx() * (1f - settled), 0.68f * alpha)
             if (settled < 0.999f && live) {
-                val big = label(measurer, labels, s.word, big = true, density = this)
+                val big = label(measurer, labels, s.word, big = true, density = this, bigStyle = bigStyle, smallStyle = smallStyle)
                 val shrink = 1f - 0.45f * settled
                 scale(shrink, shrink, pivot = at) {
                     drawText(big, color = Color.White, topLeft = at + Offset(-big.size.width / 2f, -big.size.height - 14.dp.toPx()), alpha = (1f - settled) * alpha)
