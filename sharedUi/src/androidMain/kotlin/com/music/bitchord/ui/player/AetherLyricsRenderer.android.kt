@@ -1,0 +1,47 @@
+package com.music.bitchord.ui.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.music.bitchord.data.lyrics.LyricLine
+import com.music.bitchord.ui.player.aether.AetherConstellations
+import com.music.bitchord.ui.player.aetherline.ContinuousLine
+import com.music.bitchord.ui.player.aetherline.LineScript
+
+@Composable
+internal actual fun AetherLyricsRenderer(
+    lines: List<LyricLine>,
+    trackKey: String,
+    position: State<Long>,
+    mode: LyricsPresentationMode,
+    isPlaying: Boolean,
+    modifier: Modifier,
+) {
+    when (mode) {
+        LyricsPresentationMode.CONSTELLATIONS -> AetherConstellations(
+            lines = lines,
+            position = position,
+            playing = isPlaying,
+            modifier = modifier.fillMaxSize(),
+        )
+        LyricsPresentationMode.HANDWRITING -> {
+            val script = remember(lines) { LineScript.synced(lines) }
+            Box(modifier.fillMaxSize().background(Color.Black)) {
+                ContinuousLine(
+                    positionNow = { position.value },
+                    script = script,
+                    trackKey = trackKey,
+                    advancing = isPlaying,
+                    description = "Lyrics written by hand",
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        LyricsPresentationMode.ORIGINAL -> Unit
+    }
+}
