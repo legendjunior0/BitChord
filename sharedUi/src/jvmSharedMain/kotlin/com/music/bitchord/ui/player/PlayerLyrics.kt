@@ -27,7 +27,6 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.DragInteraction
@@ -108,7 +107,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.ui.unit.LayoutDirection
@@ -3088,14 +3086,11 @@ private fun CurrentLyricLine(
         horizontalArrangement = if (stripRtl) Arrangement.End else Arrangement.Start,
         modifier = modifier
             .then(if (glow > 0.01f) Modifier else Modifier.clip(RoundedCornerShape(8.dp)))
-            .clickable(onClick = onClick)
             .then(
                 if (presentationMode != LyricsPresentationMode.ORIGINAL) {
-                    Modifier.pointerInput(presentationMode, trackKey) {
-                        detectTapGestures(onDoubleTap = { onDoubleTap() })
-                    }
+                    Modifier.combinedClickable(onClick = onClick, onDoubleClick = onDoubleTap)
                 } else {
-                    Modifier
+                    Modifier.clickable(onClick = onClick)
                 },
             )
             .padding(vertical = 4.dp),
