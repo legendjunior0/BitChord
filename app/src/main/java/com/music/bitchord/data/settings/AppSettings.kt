@@ -154,6 +154,16 @@ enum class LibraryViewType {
     GRID,
 }
 
+/** Selectable renderer for the full-screen lyrics panel. */
+enum class LyricsDisplayMode {
+    /** BitChord's original word-synchronised Apple Music-style panel. */
+    ORIGINAL,
+    /** Words arranged as a moving night-sky constellation. */
+    CONSTELLATIONS,
+    /** A cursive line that is revealed as the song is sung. */
+    HANDWRITING,
+}
+
 /**
  * App settings, backed by SharedPreferences and exposed as flows.
  *
@@ -395,6 +405,9 @@ object AppSettings {
      * a switch, and [lyricsSources] narrows which of them get asked.
      */
     val syncedLyrics = MutableStateFlow(true)
+
+    /** The renderer used by the full-screen lyrics panel. Original is the backwards-compatible default. */
+    val lyricsDisplayMode = MutableStateFlow(LyricsDisplayMode.ORIGINAL)
 
     /** The databases [syncedLyrics] may ask. Empty is the same as off. */
     val lyricsSources = MutableStateFlow(LyricsSource.entries.toSet())
@@ -661,6 +674,9 @@ object AppSettings {
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, true)
         legacyMeshGradient.value = prefs.getBoolean(KEY_LEGACY_MESH_GRADIENT, false)
         syncedLyrics.value = prefs.getBoolean(KEY_SYNCED_LYRICS, true)
+        lyricsDisplayMode.value = runCatching {
+            LyricsDisplayMode.valueOf(prefs.getString(KEY_LYRICS_DISPLAY_MODE, LyricsDisplayMode.ORIGINAL.name) ?: LyricsDisplayMode.ORIGINAL.name)
+        }.getOrDefault(LyricsDisplayMode.ORIGINAL)
         lyricsSources.value = readLyricsSources()
         lyricsSourceOrder.value = readLyricsSourceOrder()
         prioritizeSyllableSync.value = prefs.getBoolean(KEY_PRIORITIZE_SYLLABLE_SYNC, false)
@@ -956,6 +972,11 @@ object AppSettings {
     fun setSyncedLyrics(value: Boolean) {
         syncedLyrics.value = value
         prefs.edit().putBoolean(KEY_SYNCED_LYRICS, value).apply()
+    }
+
+    fun setLyricsDisplayMode(value: LyricsDisplayMode) {
+        lyricsDisplayMode.value = value
+        prefs.edit().putString(KEY_LYRICS_DISPLAY_MODE, value.name).apply()
     }
 
     fun setLyricsSources(value: Set<LyricsSource>) {
@@ -1424,6 +1445,7 @@ object AppSettings {
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
+    private const val KEY_LYRICS_DISPLAY_MODE = "lyrics_display_mode"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"

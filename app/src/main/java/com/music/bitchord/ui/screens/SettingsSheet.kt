@@ -131,6 +131,7 @@ import com.music.bitchord.data.settings.AutomixPerformanceMode
 import com.music.bitchord.R
 import com.music.bitchord.data.sources.DeviceCodecs
 import com.music.bitchord.data.settings.AudioQuality
+import com.music.bitchord.data.settings.LyricsDisplayMode
 import com.music.bitchord.data.settings.DownloadQuality
 import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.data.stats.Backup
@@ -191,6 +192,7 @@ fun SettingsScreen(
     val fullBleedArtwork by AppSettings.fullBleedArtwork.collectAsStateWithLifecycle()
     val legacyMeshGradient by AppSettings.legacyMeshGradient.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
+    val lyricsDisplayMode by AppSettings.lyricsDisplayMode.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val showLyricsLogs by AppSettings.showLyricsLogs.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
@@ -721,6 +723,34 @@ fun SettingsScreen(
                 },
                 onClick = { AppSettings.setSyncedLyrics(!syncedLyrics) },
             )
+            RowDivider()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ROW_INSET, vertical = 12.dp),
+            ) {
+                Text(
+                    text = "Lyrics appearance",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Spacer(Modifier.height(9.dp))
+                SegmentedControl(
+                    options = listOf("Original", "Constellations", "Handwriting"),
+                    selectedIndex = lyricsDisplayMode.ordinal,
+                    onSelect = { index -> AppSettings.setLyricsDisplayMode(LyricsDisplayMode.entries[index]) },
+                )
+                Text(
+                    text = when (lyricsDisplayMode) {
+                        LyricsDisplayMode.ORIGINAL -> "BitChord's original word-synchronised lyrics"
+                        LyricsDisplayMode.CONSTELLATIONS -> "Words arranged like stars in a night sky"
+                        LyricsDisplayMode.HANDWRITING -> "A cursive line revealed with the vocals"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 7.dp),
+                )
+            }
             // Nothing to choose between while the feature is off, and the
             // sources are third-party services being reached on the user's
             // connection — which is the part worth being able to narrow.

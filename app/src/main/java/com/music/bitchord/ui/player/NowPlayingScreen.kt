@@ -1968,7 +1968,7 @@ fun NowPlayingScreen(
                                 },
                         )
                     } else {
-                        LyricsPanel(
+                        LyricsModePanel(
                             lines = lyrics.orEmpty(),
                             positionMs = positionMs,
                             isPlaying = isPlaying,
@@ -2773,7 +2773,7 @@ private fun ContentDrawScope.sweepTo(layout: TextLayoutResult, revealedChars: Fl
  * read ahead; a couple of seconds after you stop it snaps back to the song.
  */
 @Composable
-private fun LyricsPanel(
+internal fun OriginalLyricsPanel(
     lines: List<LyricLine>,
     positionMs: Long,
     isPlaying: Boolean,
