@@ -32,6 +32,13 @@ import kotlinx.coroutines.flow.StateFlow
  * application answers those once, here, and installs its answer with
  * [PlayerPlatform.install] before the player is first drawn.
  */
+/** Presentation of the full lyrics sheet; ORIGINAL remains the default. */
+enum class LyricsDisplayMode(val label: String) {
+    ORIGINAL("Original"),
+    CONSTELLATIONS("Constellations"),
+    HANDWRITING("Handwriting"),
+}
+
 interface PlayerHost {
     val settings: PlayerSettingsSource
 
@@ -278,6 +285,7 @@ interface PlayerSettingsSource {
     val lastPlayerScreen: StateFlow<LastPlayerScreen>
     val playerTheme: StateFlow<PlayerTheme>
     val lyricsBlur: StateFlow<Boolean>
+    val lyricsDisplayMode: StateFlow<LyricsDisplayMode>
     val lyricsOffsetMs: StateFlow<Int>
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
     val meteredConnection: StateFlow<Boolean?>
@@ -322,6 +330,7 @@ interface PlayerSettingsSource {
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
+    fun setLyricsDisplayMode(value: LyricsDisplayMode)
     /** Whether the mix popup is up, so the host lays out [smartMixPreview] for it. */
     fun setMixViewOpen(open: Boolean)
 }
