@@ -4,7 +4,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,21 +41,20 @@ internal fun LyricsModePanel(
     val mode by AppSettings.lyricsDisplayMode.collectAsStateWithLifecycle()
     when (mode) {
         LyricsDisplayMode.ORIGINAL -> OriginalLyricsPanel(lines, positionMs, isPlaying, onSeekToLine, modifier)
-        LyricsDisplayMode.CONSTELLATIONS -> ConstellationLyricsPanel(lines, positionMs, onSeekToLine, modifier)
-        LyricsDisplayMode.HANDWRITING -> HandwritingLyricsPanel(lines, positionMs, onSeekToLine, modifier)
+        LyricsDisplayMode.CONSTELLATIONS -> ConstellationLyricsPanel(lines, positionMs, modifier)
+        LyricsDisplayMode.HANDWRITING -> HandwritingLyricsPanel(lines, positionMs, modifier)
     }
 }
 
 /**
  * A lightweight Compose/Canvas adaptation of AETHER's constellation concept.
  * Each word becomes a star; its own provider timing controls its illumination.
- * A tap on a band seeks to the corresponding lyric line.
+ * This presentation is display-only; playback navigation stays in Original mode.
  */
 @Composable
 private fun ConstellationLyricsPanel(
     lines: List<LyricLine>,
     positionMs: Long,
-    onSeekToLine: (Long) -> Unit,
     modifier: Modifier,
 ) {
     val density = LocalDensity.current
@@ -72,13 +69,7 @@ private fun ConstellationLyricsPanel(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(scroll)
-            .height(contentHeight)
-            .pointerInput(lines, rowHeight) {
-                detectTapGestures { tap ->
-                    val index = (tap.y / rowHeight).toInt().coerceIn(lines.indices)
-                    onSeekToLine(lines[index].timeMs)
-                }
-            },
+            .height(contentHeight),
     ) {
         drawIntoCanvas { composeCanvas ->
             val canvas = composeCanvas.nativeCanvas
@@ -150,7 +141,6 @@ private fun ConstellationLyricsPanel(
 private fun HandwritingLyricsPanel(
     lines: List<LyricLine>,
     positionMs: Long,
-    onSeekToLine: (Long) -> Unit,
     modifier: Modifier,
 ) {
     val density = LocalDensity.current
@@ -165,13 +155,7 @@ private fun HandwritingLyricsPanel(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(scroll)
-            .height(contentHeight)
-            .pointerInput(lines, rowHeight) {
-                detectTapGestures { tap ->
-                    val index = (tap.y / rowHeight).toInt().coerceIn(lines.indices)
-                    onSeekToLine(lines[index].timeMs)
-                }
-            },
+            .height(contentHeight),
     ) {
         drawIntoCanvas { composeCanvas ->
             val canvas = composeCanvas.nativeCanvas
