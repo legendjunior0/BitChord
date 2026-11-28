@@ -19,6 +19,7 @@ import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
 import com.music.bitchord.ui.player.AutoMixArtworkPreferences
 import com.music.bitchord.ui.player.LyricsPresentationMode
+import com.music.bitchord.ui.player.AetherLyricsBackground
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -563,6 +564,7 @@ object AppSettings {
 
     /** Presentation of the full-screen lyrics sheet. */
     val lyricsPresentationMode = MutableStateFlow(LyricsPresentationMode.ORIGINAL)
+    val aetherLyricsBackground = MutableStateFlow(AetherLyricsBackground.DARK)
 
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
@@ -1143,6 +1145,9 @@ object AppSettings {
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
+        aetherLyricsBackground.value = runCatching {
+            AetherLyricsBackground.valueOf(prefs.getString(KEY_AETHER_LYRICS_BACKGROUND, AetherLyricsBackground.DARK.name) ?: AetherLyricsBackground.DARK.name)
+        }.getOrDefault(AetherLyricsBackground.DARK)
         lyricsPresentationMode.value = runCatching {
             LyricsPresentationMode.valueOf(
                 prefs.getString(KEY_LYRICS_DISPLAY_MODE, LyricsPresentationMode.ORIGINAL.name)
@@ -1710,6 +1715,11 @@ object AppSettings {
     fun setLyricsBlur(value: Boolean) {
         lyricsBlur.value = value
         prefs.edit().putBoolean(KEY_LYRICS_BLUR, value).apply()
+    }
+
+    fun setAetherLyricsBackground(value: AetherLyricsBackground) {
+        aetherLyricsBackground.value = value
+        prefs.edit().putString(KEY_AETHER_LYRICS_BACKGROUND, value.name).apply()
     }
 
     fun setLyricsPresentationMode(value: LyricsPresentationMode) {
@@ -2500,6 +2510,7 @@ object AppSettings {
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_DISPLAY_MODE = "lyrics_display_mode"
+    private const val KEY_AETHER_LYRICS_BACKGROUND = "aether_lyrics_background"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
