@@ -33,8 +33,11 @@ internal actual fun AetherLyricsRenderer(
         LyricsPresentationMode.HANDWRITING -> {
             val hasTimedWords = lines.any { it.timeMs > 0L || it.words.isNotEmpty() || it.sungUntilMs != null }
             val script = remember(lines, durationMs, hasTimedWords) {
-                if (hasTimedWords) LineScript.synced(lines, durationMs)
-                else LineScript.plain(lines.map { it.text })
+                when {
+                    lines.isEmpty() -> LineScript.instrumental(durationMs)
+                    hasTimedWords -> LineScript.synced(lines, durationMs)
+                    else -> LineScript.plain(lines.map { it.text })
+                }
             }
             Box(modifier.fillMaxSize().background(Color.Black)) {
                 ContinuousLine(
