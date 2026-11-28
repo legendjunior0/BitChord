@@ -3,6 +3,7 @@
 package com.music.bitchord.ui.player.aether
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -141,6 +142,7 @@ internal fun AetherConstellations(
     lines: List<LyricLine>,
     position: State<Long>,
     playing: Boolean,
+    darkBackground: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer()
@@ -154,7 +156,7 @@ internal fun AetherConstellations(
         TextStyle(fontFamily = smallFont, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 12.sp)
     }
     val reduce = PlayerSettings.reduceAnimation.collectAsStateWithLifecycle().value
-    BoxWithConstraints(modifier) {
+    BoxWithConstraints(if (darkBackground) modifier.background(Color.Black) else modifier) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
         val figures = remember(lines, w, h) { chart(lines, w, h) }
