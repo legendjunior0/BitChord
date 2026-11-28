@@ -48,7 +48,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Compile, lint, test and assemble optimized ARM64 build
-        run: ./gradlew --no-daemon --stacktrace --warning-mode all clean lintDevBenchmark testDevBenchmarkUnitTest assembleDevBenchmark
+        run: ./gradlew --no-daemon --stacktrace --warning-mode all -PbitchordApkAbis=arm64-v8a -PbitchordUniversalApk=false clean lintDevBenchmark testDevBenchmarkUnitTest assembleDevBenchmark
 
       - name: Upload ARM64 APK and diagnostics
         if: always()
