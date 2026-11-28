@@ -1414,20 +1414,8 @@ fun SettingsScreen(
                     onClick = { setLyricsHidden(!lyricsHidden) },
                 )
             }
-            // Nothing to choose between while the feature is off, and the
-            // sources are third-party services being reached on the user's
-            // connection — which is the part worth being able to narrow.
+            // Lyrics appearance is grouped under Miscellaneous below.
             if (syncedLyrics) {
-                val lyricsAppearanceTitle = "Lyrics appearance"
-                row(lyricsAppearanceTitle, "lyrics", "constellations", "handwriting", "display mode") {
-                    SettingsRow(
-                        icon = SfIcons.Draw,
-                        title = lyricsAppearanceTitle,
-                        subtitle = lyricsPresentationMode.label,
-                        trailing = { Chevron() },
-                        onClick = { showLyricsPresentationModePicker = true },
-                    )
-                }
                 val lyricsBlurTitle = stringResource(R.string.blur_unfocused_lyrics)
                 row(lyricsBlurTitle, "lyrics", "blur") {
                     SettingsRow(
@@ -1705,6 +1693,18 @@ fun SettingsScreen(
         // No footer: it only restated the stop-on-close row's own subtitle,
         // which sits four rows above it and says the same thing in fewer words.
         if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(search, header = stringResource(R.string.miscellaneous)) {
+            if (syncedLyrics) {
+                val lyricsAppearanceTitle = "Lyrics appearance"
+                row(lyricsAppearanceTitle, "lyrics", "constellations", "handwriting", "display mode") {
+                    SettingsRow(
+                        icon = SfIcons.Draw,
+                        title = lyricsAppearanceTitle,
+                        subtitle = lyricsPresentationMode.label,
+                        trailing = { Chevron() },
+                        onClick = { showLyricsPresentationModePicker = true },
+                    )
+                }
+            }
             val playNextOnSwipeTitle = stringResource(R.string.play_next_on_swipe)
             row(playNextOnSwipeTitle, "swipe", "queue") {
                 SettingsRow(
