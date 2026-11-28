@@ -1868,7 +1868,9 @@ internal fun LyricsPanel(
     val canUseSelectedRenderer = when (lyricsPresentationMode) {
         LyricsPresentationMode.ORIGINAL -> false
         LyricsPresentationMode.CONSTELLATIONS -> hasTimedLyrics
-        LyricsPresentationMode.HANDWRITING -> lines.isNotEmpty()
+        // AETHER keeps the handwriting pen drawing instrumental line art after a completed
+        // no-lyrics lookup. While a lookup is still running, keep BitChord's normal skeleton.
+        LyricsPresentationMode.HANDWRITING -> lines.isNotEmpty() || !looking
     }
     if (canUseSelectedRenderer) {
         AlternateLyricsPanel(
