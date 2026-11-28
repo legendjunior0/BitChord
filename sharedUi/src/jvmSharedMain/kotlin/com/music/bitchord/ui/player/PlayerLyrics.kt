@@ -609,6 +609,7 @@ internal fun CurrentLyricStrip(
     lyricsUnavailable: Boolean,
     loadingText: String,
     onClick: () -> Unit,
+    onDoubleTap: () -> Unit = {},
 ) {
     // Compute the active lyric text so we can determine RTL direction at the
     // strip level.  This lets us override the parent Column's forced
@@ -657,6 +658,7 @@ internal fun CurrentLyricStrip(
                     onClick = onClick,
                     modifier = Modifier
                         .align(align),
+                    onDoubleTap = onDoubleTap,
                 )
             } else if (lyricsUnavailable) {
                 LyricsUnavailableLine(
@@ -1807,6 +1809,8 @@ private fun AlternateLyricsPanel(
     title: String,
     romanizationControl: @Composable () -> Unit,
     translationControl: @Composable () -> Unit,
+    openFullscreen: Boolean,
+    onFullscreenOpened: () -> Unit,
     modifier: Modifier,
 ) {
     // Keep the renderer's frame loop attached to the same interpolated playhead
@@ -1815,6 +1819,12 @@ private fun AlternateLyricsPanel(
     val background by PlayerSettings.aetherLyricsBackground.collectAsStateWithLifecycle()
     val darkBackground = background == AetherLyricsBackground.DARK
     var fullScreen by remember(trackKey, mode) { mutableStateOf(false) }
+    LaunchedEffect(openFullscreen) {
+        if (openFullscreen) {
+            fullScreen = true
+            onFullscreenOpened()
+        }
+    }
     val shownLines = displayLines ?: lines
     Box(
         modifier = modifier.pointerInput(trackKey, mode) {
@@ -1889,6 +1899,8 @@ internal fun LyricsPanel(
     title: String = "",
     romanizationControl: @Composable () -> Unit = {},
     translationControl: @Composable () -> Unit = {},
+    openFullscreen: Boolean = false,
+    onFullscreenOpened: () -> Unit = {},
     trackKey: String,
     playhead: LyricPlayhead,
     /** Whether a lookup for this track is still in flight. */
@@ -1949,6 +1961,8 @@ internal fun LyricsPanel(
             title = title,
             romanizationControl = romanizationControl,
             translationControl = translationControl,
+            openFullscreen = openFullscreen,
+            onFullscreenOpened = onFullscreenOpened,
             modifier = modifier,
         )
         return
@@ -2950,6 +2964,7 @@ private fun CurrentLyricLine(
     isPlaying: Boolean,
     durationMs: Long,
     onClick: () -> Unit,
+    onDoubleTap: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val presentationMode by PlayerSettings.lyricsPresentationMode.collectAsStateWithLifecycle()
@@ -3051,6 +3066,9 @@ private fun CurrentLyricLine(
         modifier = modifier
             .then(if (glow > 0.01f) Modifier else Modifier.clip(RoundedCornerShape(8.dp)))
             .clickable(onClick = onClick)
+            .pointerInput(presentationMode, trackKey) {
+                detectTapGestures(onDoubleTap = { if (presentationMode != LyricsPresentationMode.ORIGINAL) onDoubleTap() })
+            }
             .padding(vertical = 4.dp),
     ) {
         if (instrumental) {
