@@ -38,7 +38,11 @@ jobs:
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" --channel=3 --install "platforms;android-37" "build-tools;37.0.0" "cmake;3.22.1"
+          "$SDKMANAGER" --channel=3 --install "platforms;android-37.0" "build-tools;37.0.0" "cmake;3.22.1"
+        # SDK Manager publishes the preview as android-37.0; AGP resolves compileSdk 37 as android-37.
+        if [ -d "$ANDROID_HOME/platforms/android-37.0" ] && [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
+          ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
+        fi
 
       - name: Prepare Gradle
         run: chmod +x ./gradlew
