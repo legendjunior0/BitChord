@@ -13,5 +13,6 @@ internal expect fun AetherLyricsRenderer(
     durationMs: Long?,
     mode: LyricsPresentationMode,
     isPlaying: Boolean,
+    darkBackground: Boolean = false,
     modifier: Modifier,
 )
