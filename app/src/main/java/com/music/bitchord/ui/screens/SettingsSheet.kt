@@ -175,6 +175,7 @@ import com.music.bitchord.data.settings.AppFont
 import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.ui.player.LyricsDisplayMode
 import com.music.bitchord.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -1352,7 +1353,7 @@ fun SettingsScreen(
             val artistSignaturesTitle = stringResource(R.string.artist_signatures)
             row(artistSignaturesTitle, "signature", "artist", "logo") {
                 SettingsRow(
-                    icon = SfIcons.Draw,
+                    icon = SfIcons.Language,
                     title = artistSignaturesTitle,
                     subtitle = stringResource(R.string.artist_signatures_subtitle),
                     trailing = {
@@ -2099,7 +2100,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showLyricsDisplayModePicker = false }) {
-                    Text(stringResource(R.string.close))
+                    Text("Close")
                 }
             },
         )
