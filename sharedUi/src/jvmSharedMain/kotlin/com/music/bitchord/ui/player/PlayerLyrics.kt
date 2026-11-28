@@ -2952,6 +2952,7 @@ private fun CurrentLyricLine(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val presentationMode by PlayerSettings.lyricsPresentationMode.collectAsStateWithLifecycle()
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
     // One line box whatever the script: left to the font, a Devanagari or
     // Gurmukhi line is taller than a Latin one and the credits and artwork
@@ -3109,7 +3110,32 @@ private fun CurrentLyricLine(
                     if (!itemInstrumental) alpha = lineAlpha()
                 }
             }
-            if (swept != null) {
+            if (presentationMode != LyricsPresentationMode.ORIGINAL) {
+                val customFont = when (presentationMode) {
+                    LyricsPresentationMode.CONSTELLATIONS -> FontFamily(Font(Res.font.eb_garamond, FontWeight.Medium))
+                    LyricsPresentationMode.HANDWRITING -> FontFamily.Cursive
+                    LyricsPresentationMode.ORIGINAL -> FontFamily.Default
+                }
+                Text(
+                    modifier = fading,
+                    text = lineText,
+                    style = voiceStyle(
+                        stripStyle.copy(
+                            fontFamily = customFont,
+                            fontSize = 19.sp,
+                            lineHeight = 23.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontStyle = if (presentationMode == LyricsPresentationMode.HANDWRITING) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
+                            color = Color.White,
+                        ),
+                        lineText,
+                        alignEnd = false,
+                        laneLocked = false,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else if (swept != null) {
                 SweptLyricLine(
                     line = swept,
                     clock = clock,
