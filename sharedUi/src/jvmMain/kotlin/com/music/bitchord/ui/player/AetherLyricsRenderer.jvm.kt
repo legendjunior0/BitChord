@@ -26,11 +26,12 @@ internal actual fun AetherLyricsRenderer(
     durationMs: Long?,
     mode: LyricsPresentationMode,
     isPlaying: Boolean,
+    darkBackground: Boolean,
     modifier: Modifier,
 ) {
     val active = lines.indexOfLast { it.timeMs <= position.value }
     Column(
-        modifier.fillMaxSize().background(Color.Black).padding(24.dp),
+        (if (darkBackground) modifier.fillMaxSize().background(Color.Black) else modifier.fillMaxSize()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
     ) {
         lines.forEachIndexed { index, line ->
