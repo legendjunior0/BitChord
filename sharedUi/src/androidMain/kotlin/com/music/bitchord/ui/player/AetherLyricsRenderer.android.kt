@@ -18,6 +18,7 @@ internal actual fun AetherLyricsRenderer(
     lines: List<LyricLine>,
     trackKey: String,
     position: State<Long>,
+    durationMs: Long?,
     mode: LyricsPresentationMode,
     isPlaying: Boolean,
     modifier: Modifier,
@@ -30,7 +31,11 @@ internal actual fun AetherLyricsRenderer(
             modifier = modifier.fillMaxSize(),
         )
         LyricsPresentationMode.HANDWRITING -> {
-            val script = remember(lines) { LineScript.synced(lines) }
+            val hasTimedWords = lines.any { it.timeMs > 0L || it.words.isNotEmpty() || it.sungUntilMs != null }
+            val script = remember(lines, durationMs, hasTimedWords) {
+                if (hasTimedWords) LineScript.synced(lines, durationMs)
+                else LineScript.plain(lines.map { it.text })
+            }
             Box(modifier.fillMaxSize().background(Color.Black)) {
                 ContinuousLine(
                     positionNow = { position.value },
