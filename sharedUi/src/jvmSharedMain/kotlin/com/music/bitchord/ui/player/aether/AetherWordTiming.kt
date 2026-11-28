@@ -85,8 +85,9 @@ internal object AetherWordTiming {
     }
 
     private fun span(line: LyricLine, nextStartMs: Long?, total: Double): Double {
+        val sungUntilMs = line.sungUntilMs
         val window = when {
-            line.sungUntilMs != null && line.sungUntilMs > line.timeMs -> line.sungUntilMs - line.timeMs
+            sungUntilMs != null && sungUntilMs > line.timeMs -> sungUntilMs - line.timeMs
             nextStartMs != null && nextStartMs > line.timeMs ->
                 ((nextStartMs - line.timeMs) * SHARE_OF_GAP).toLong()
             else -> (total * LAST_LINE_MS_PER_SYLLABLE).toLong()
