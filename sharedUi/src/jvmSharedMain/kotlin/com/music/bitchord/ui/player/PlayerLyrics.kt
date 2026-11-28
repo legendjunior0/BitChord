@@ -656,6 +656,7 @@ internal fun CurrentLyricStrip(
                     isPlaying = isPlaying,
                     durationMs = durationMs,
                     onClick = onClick,
+                    onDoubleTap = onDoubleTap,
                     modifier = Modifier
                         .align(align),
                     onDoubleTap = onDoubleTap,
