@@ -2556,6 +2556,12 @@ fun NowPlayingScreen(
                                         lyricsUnavailable = lyricsUnavailable,
                                         loadingText = lyricsLoadingText,
                                         onClick = openLyrics,
+                                        onDoubleTap = {
+                                            if (PlayerSettings.lyricsPresentationMode.value != LyricsPresentationMode.ORIGINAL) {
+                                                openLyrics()
+                                                openAetherFullscreen = true
+                                            }
+                                        },
                                     )
                                 }
                             } else {
@@ -2662,6 +2668,8 @@ fun NowPlayingScreen(
                                     subLines = lyricsTranslation.subLines,
                                     displayLines = lyricsTranslation.displayedLyrics,
                                     title = song.title,
+                                    openFullscreen = openAetherFullscreen,
+                                    onFullscreenOpened = { openAetherFullscreen = false },
                                     romanizationControl = {
                                         RomanizationToggleButton(
                                             state = lyricsTranslation.romanizationState,
