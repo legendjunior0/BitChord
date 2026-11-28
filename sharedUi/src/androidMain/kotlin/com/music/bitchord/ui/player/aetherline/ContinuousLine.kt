@@ -8,6 +8,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.ui.player.PlayerSettings
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -49,7 +51,7 @@ internal fun ContinuousLine(
     description: String,
     modifier: Modifier = Modifier,
 ) {
-    val reduced = false // AETHER's default full-motion presentation; BitChord's player controls remain independent.
+    val reduced = PlayerSettings.reduceAnimation.collectAsStateWithLifecycle().value
     val density = LocalDensity.current.density
     BoxWithConstraints(
         modifier
