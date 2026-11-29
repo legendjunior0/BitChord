@@ -202,7 +202,6 @@ fun SongActionsMenu(
     // guaranteed to read against the panel.
     val palette = neutralMenuPalette()
     val lyricsMode by AppSettings.lyricsPresentationMode.collectAsStateWithLifecycle()
-    val lyricsBackground by AppSettings.aetherLyricsBackground.collectAsStateWithLifecycle()
     val liked = likeStatus == LikeStatus.LIKE
     val disliked = likeStatus == LikeStatus.DISLIKE
     // A local file or a finished download has no YouTube identity behind it to
