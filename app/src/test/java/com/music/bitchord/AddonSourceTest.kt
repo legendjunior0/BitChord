@@ -95,6 +95,15 @@ class AddonSourceTest {
         assertEquals(expected, AddonClient.normalizeBase("https://addon.example.com/MANIFEST.JSON"))
     }
 
+    @Test
+    fun `normalizeBase accepts LastWave deep endpoint URLs without losing the private path prefix`() {
+        val root = "https://addon.example.com/a/private-token"
+        assertEquals(root, AddonClient.normalizeBase("$root/"))
+        assertEquals(root, AddonClient.normalizeBase("$root/manifest.json"))
+        assertEquals(root, AddonClient.normalizeBase("$root/search?q=hello"))
+        assertEquals(root, AddonClient.normalizeBase("$root/stream/track-42?quality=lossless"))
+    }
+
     /**
      * A token lives *in the path*, and every later call has to carry it — so
      * normalisation may take the manifest suffix off and nothing else.
