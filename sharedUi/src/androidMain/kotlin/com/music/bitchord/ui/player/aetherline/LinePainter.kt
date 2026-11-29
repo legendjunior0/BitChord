@@ -256,8 +256,10 @@ internal class LinePainter(private val density: Float) {
             if (section.maxX < left - margin || section.minX > right + margin || section.maxY < top - margin || section.minY > bottom + margin) continue
             visible = visible or (1 shl (s - i))
         }
-        // The section being written, up to the pen (whether or not it is in view: it is where the pen is).
-        advance(composition.geometry(s).path, frame.tau)
+        // Only instrumental sections have a glow pass to advance; lyric strokes render directly.
+        if (sections[s].kind != SectionKind.PHRASE) {
+            advance(composition.geometry(s).path, frame.tau)
+        }
         // The glow first, outer then inner, so no line is ever under another's glow.
         val boost = 1f + GLOW_SWELL * swell
         for (layer in (if (reduced) GLOW_LAYERS - 1 else 0) until GLOW_LAYERS) {
@@ -288,7 +290,11 @@ internal class LinePainter(private val density: Float) {
                 drawShimmer(canvas, composition.geometry(s - 1), frame.tau / SHIMMER_SPAN, px)
             }
         }
-        if (frame.penDown || (frame.tau > 0f && frame.tau < section.length)) drawPen(canvas, geometry.path, frame, reduced, swell, px)
+        val nativeWordSegment = geometry.path.count > 1 &&
+            geometry.path.kinds[geometry.path.segmentAt(frame.tau)] == Ink.NATIVE_TEXT
+        if (!nativeWordSegment && (frame.penDown || (frame.tau > 0f && frame.tau < section.length))) {
+            drawPen(canvas, geometry.path, frame, reduced, swell, px)
+        }
         canvas.restore()
     }
 

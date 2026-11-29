@@ -100,7 +100,8 @@ internal class InkPath(
     }
 
     /** Whether the pen is touching the paper at pen-time [t]. */
-    fun inkAt(t: Float): Boolean = count >= 2 && kinds[segmentAt(t)] != Ink.LIFT
+    fun inkAt(t: Float): Boolean =
+        count >= 2 && kinds[segmentAt(t)] != Ink.LIFT && kinds[segmentAt(t)] != Ink.NATIVE_TEXT
 
     companion object {
         val EMPTY = InkPath(FloatArray(0), FloatArray(0), 0, ByteArray(0), FloatArray(0), FloatArray(0), IntArray(0), 0f, 0f, 0f, 0f)
