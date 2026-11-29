@@ -243,7 +243,7 @@ internal fun parsePath(path: String, tolerance: Float = PATH_TOLERANCE): List<Gr
 }
 
 /** Curves are flattened to within this many grid units (well under a pixel on the display). */
-internal const val PATH_TOLERANCE = 0.3f
+internal const val PATH_TOLERANCE = 0.12f
 
 /** A growable list of float pairs without boxing. */
 internal class FloatList(capacity: Int = 64) {

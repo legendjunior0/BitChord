@@ -129,6 +129,10 @@ internal class LinePainter(private val density: Float) {
     private val growing = Path()
     private val underPen = Path()
     private var underPenOn = false
+    // Reused path for the currently revealed part of a continuous handwriting stroke.
+    // Drawing each flattened segment separately adds a round cap at every joint; when
+    // translucent, those caps accumulate into the dotted/checkered texture seen on settled words.
+    private val partialRoute = Path()
 
     /** Makes [path]'s glow paths ahead of drawing it; any thread. */
     fun prepare(path: InkPath) {
@@ -279,12 +283,16 @@ internal class LinePainter(private val density: Float) {
             if (geometry.filledWords.isNotEmpty()) {
                 drawFilledWords(canvas, geometry.filledWords, reveal, i == currentPhrase)
             }
-            if (i == s || i == s - 1) drawBeads(canvas, geometry, reveal, px)
+            // Beat beads belong to instrumental motifs. On lyric phrases they sit on
+            // the handwriting joints and read as dotted transparency, so never draw them.
+            if ((i == s || i == s - 1) && sections[i].kind != SectionKind.PHRASE) {
+                drawBeads(canvas, geometry, reveal, px)
+            }
         }
         val section = sections[s]
         val geometry = composition.geometry(s)
         if (!reduced) {
-            drawGlints(canvas, geometry, frame.tau, px)
+            if (section.kind != SectionKind.PHRASE) drawGlints(canvas, geometry, frame.tau, px)
             // As the pen leaves a phrase, a brief light runs across its last word.
             if (section.kind != SectionKind.PHRASE && s > 0 && sections[s - 1].kind == SectionKind.PHRASE && frame.tau < SHIMMER_SPAN) {
                 drawShimmer(canvas, composition.geometry(s - 1), frame.tau / SHIMMER_SPAN, px)
@@ -343,20 +351,33 @@ internal class LinePainter(private val density: Float) {
             if (kind == Ink.LIFT || kind == Ink.NATIVE_TEXT) continue
             style(kind, current, recent, px)
             val whole = minOf(end, segment) - start
-            if (whole > 0) {
+            val partial = !full && segment in start until end && fraction > 0f
+            if (whole > 0 || partial) {
                 if (completeRoutes != null) {
                     canvas.drawPath(completeRoutes[runIndex], stroke)
                 } else {
-                    canvas.drawLines(path.lines, start * 4, whole * 4, stroke)
+                    // Draw the revealed prefix as one continuous native Path. drawLines()
+                    // gives every flattened Bézier segment its own round caps; at 45% alpha
+                    // those overlaps become a dotted chain along the handwriting.
+                    partialRoute.rewind()
+                    val l = path.lines
+                    val first = start * 4
+                    partialRoute.moveTo(l[first], l[first + 1])
+                    for (seg in start until minOf(end, segment)) {
+                        val at = seg * 4
+                        partialRoute.lineTo(l[at + 2], l[at + 3])
+                    }
+                    if (partial) {
+                        val at = segment * 4
+                        partialRoute.lineTo(
+                            l[at] + (l[at + 2] - l[at]) * fraction,
+                            l[at + 1] + (l[at + 3] - l[at + 1]) * fraction,
+                        )
+                    }
+                    if (!partialRoute.isEmpty) canvas.drawPath(partialRoute, stroke)
                 }
                 lastLineCalls++
-                lastSegments += whole
-            }
-            if (segment in start until end && fraction > 0f) {
-                val i = segment * 4
-                val l = path.lines
-                canvas.drawLine(l[i], l[i + 1], l[i] + (l[i + 2] - l[i]) * fraction, l[i + 1] + (l[i + 3] - l[i + 1]) * fraction, stroke)
-                lastLineCalls++
+                lastSegments += whole + if (partial) 1 else 0
             }
         }
     }

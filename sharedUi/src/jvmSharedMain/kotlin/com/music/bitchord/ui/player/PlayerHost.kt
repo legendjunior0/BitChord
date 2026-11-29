@@ -41,8 +41,8 @@ enum class LyricsPresentationMode(val label: String) {
 
 /** Background used by the dedicated AETHER lyrics presentation. */
 enum class AetherLyricsBackground(val label: String) {
-    BLURRED("Theme"),
-    DARK("Pure dark"),
+    BLURRED("Blurred artwork"),
+    DARK("AETHER dark"),
 }
 
 interface PlayerHost {

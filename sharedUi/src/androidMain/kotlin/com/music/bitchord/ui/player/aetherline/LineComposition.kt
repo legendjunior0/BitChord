@@ -33,15 +33,7 @@ internal class MotifPlacement(val motif: Motif, val x: Float, val y: Float, val 
  * pen-time at which each word begins (phrases), and the beads and glints of its motifs as
  * (pen-time, x, y) triples.
  */
-internal class FilledWord(val text: String, val x: Float, val baseline: Float, val scale: Float, val startTau: Float)
-
-internal class SectionGeometry(
-    val path: InkPath,
-    val wordTaus: FloatArray,
-    val beads: FloatArray,
-    val glints: FloatArray,
-    val filledWords: List<FilledWord> = emptyList(),
-)
+internal class SectionGeometry(val path: InkPath, val wordTaus: FloatArray, val beads: FloatArray, val glints: FloatArray)
 
 /**
  * One stretch of the composition, with the time it covers ([startMs] to [endMs]) and how its
@@ -522,10 +514,8 @@ internal class LineComposition(
     private fun buildPhrase(layout: PhraseLayout): SectionGeometry {
         val b = InkPathBuilder()
         val wordTaus = FloatArray(layout.words.size)
-        val filledWords = ArrayList<FilledWord>()
         var exit: PenPoint? = null
         var lastRow = -1
-        var previousWasFilled = false
         layout.words.forEachIndexed { w, word ->
             val first = word.glyphs.firstOrNull()
             if (first == null) {
@@ -535,8 +525,8 @@ internal class LineComposition(
             val previous = exit
             if (previous == null) {
                 b.moveTo(first.entryX, first.entryY)
-            } else if (word.row == lastRow && !previousWasFilled && first.glyph.fillText == null) {
-                // The hairline between words: no connector is drawn to/from a filled native word.
+            } else if (word.row == lastRow) {
+                // The hairline between words: the line carries on, quieter.
                 b.connect(previous, first.entryX, first.entryY, first.glyph.arrivalX, first.glyph.arrivalY, Ink.HAIR)
             } else {
                 b.moveTo(first.entryX, first.entryY) // a new row: the pen lifts back
@@ -554,22 +544,15 @@ internal class LineComposition(
                     }
                 }
                 val glyph = placed.glyph
-                if (glyph.fillText != null) {
-                    filledWords += FilledWord(glyph.fillText, placed.x, placed.baseline, placed.scale, wordTaus[w])
-                    b.moveTo(placed.x, placed.baseline)
-                    b.lineTo(placed.x + glyph.advance * placed.scale, placed.baseline, Ink.NATIVE_TEXT)
-                } else {
-                    for (stroke in glyph.strokes) b.stroke(stroke.points, placed.x, placed.baseline, placed.scale, Ink.LETTER)
-                }
+                for (stroke in glyph.strokes) b.stroke(stroke.points, placed.x, placed.baseline, placed.scale, Ink.LETTER)
                 // Back from the dot or the bar to where the letter leaves.
                 b.moveTo(placed.exitX, placed.exitY)
                 prevGlyph = placed
             }
             val last = word.glyphs.last()
             exit = PenPoint(last.exitX, last.exitY, last.glyph.exitX, last.glyph.exitY)
-            previousWasFilled = last.glyph.fillText != null
         }
-        return SectionGeometry(b.build(), wordTaus, FloatArray(0), FloatArray(0), filledWords)
+        return SectionGeometry(b.build(), wordTaus, FloatArray(0), FloatArray(0))
     }
 
     private fun buildBetween(start: PenPoint, placements: List<MotifPlacement>, end: PenPoint?, gapY: Float): SectionGeometry {

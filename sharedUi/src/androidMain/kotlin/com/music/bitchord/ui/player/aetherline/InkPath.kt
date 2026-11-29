@@ -17,9 +17,6 @@ internal object Ink {
     /** The line between phrases, and the instrumental motifs. */
     const val FLOURISH: Byte = 3
 
-    /** Timing-only baseline for a filled native word; the painter draws the word itself. */
-    const val NATIVE_TEXT: Byte = 4
-
     /** How long the pen takes over a unit of each kind, relative to lettering: lifts are quick. */
     fun weight(kind: Byte): Float = when (kind) {
         LIFT -> 0.25f
@@ -100,8 +97,7 @@ internal class InkPath(
     }
 
     /** Whether the pen is touching the paper at pen-time [t]. */
-    fun inkAt(t: Float): Boolean =
-        count >= 2 && kinds[segmentAt(t)] != Ink.LIFT && kinds[segmentAt(t)] != Ink.NATIVE_TEXT
+    fun inkAt(t: Float): Boolean = count >= 2 && kinds[segmentAt(t)] != Ink.LIFT
 
     companion object {
         val EMPTY = InkPath(FloatArray(0), FloatArray(0), 0, ByteArray(0), FloatArray(0), FloatArray(0), IntArray(0), 0f, 0f, 0f, 0f)
