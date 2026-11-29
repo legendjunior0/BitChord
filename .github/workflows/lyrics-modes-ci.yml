@@ -1,21 +1,7 @@
 name: Lyrics modes Android CI
 
 on:
-  push:
-    branches:
-      - feature/aether-inline-lyrics-fullscreen
-      - fix/aether-hindi-font-fullscreen
-  pull_request:
-    branches:
-      - main
-      - feature/three-lyrics-modes-v1.10
   workflow_dispatch:
-    inputs:
-      run_verification:
-        description: Run the slower lint and unit-test checks
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: read
