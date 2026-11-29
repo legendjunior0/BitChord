@@ -16,15 +16,15 @@ import androidx.compose.ui.graphics.toArgb
  * transparent) so overlapping segments never bead.
  */
 internal object LineInk {
-    val Paper = Color(0xFF000000)
+    val Paper = Color.Transparent
     val White = Color(0xFFFFFFFF)
 
     /** Words already written, and the line between them. */
-    val Settled = lerp(Paper, White, 0.5f)
-    val Hair = lerp(Paper, White, 0.34f)
-    val SettledHair = lerp(Paper, White, 0.2f)
-    val Flourish = lerp(Paper, White, 0.76f)
-    val SettledFlourish = lerp(Paper, White, 0.36f)
+    val Settled = White.copy(alpha = 0.68f)
+    val Hair = White.copy(alpha = 0.52f)
+    val SettledHair = White.copy(alpha = 0.42f)
+    val Flourish = White.copy(alpha = 0.82f)
+    val SettledFlourish = White.copy(alpha = 0.58f)
 
     /** The brightest moments: the pen, a bead just lit, a line catching the light. */
     val Spark = White
