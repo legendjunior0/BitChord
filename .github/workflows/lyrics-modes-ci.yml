@@ -1,10 +1,6 @@
 name: Lyrics modes Android CI
 
 on:
-  push:
-    branches:
-      - feature/three-lyrics-modes-v1.10
-      - feature/aether-inline-lyrics-fullscreen
   pull_request:
     branches:
       - main
