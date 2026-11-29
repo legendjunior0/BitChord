@@ -98,7 +98,7 @@ object AppUpdateChecker {
      * pinned to the owner's repository and the custom prefix so it never sees
      * upstream BitChord releases or any separately-built TV packages.
      *
-     *     BitChord-Custom-v1.11.0.apk
+     *     Forkchord-v1.12.0.apk
      *
      * The universal APK is preferred; an ABI-specific asset is the fallback.
      */
