@@ -1814,6 +1814,7 @@ private fun AlternateLyricsPanel(
     translationControl: @Composable () -> Unit,
     openFullscreen: Boolean,
     onFullscreenOpened: () -> Unit,
+    fullScreenBackground: @Composable (Modifier) -> Unit,
     modifier: Modifier,
 ) {
     // Keep the renderer's frame loop attached to the same interpolated playhead
@@ -1865,9 +1866,15 @@ private fun AlternateLyricsPanel(
                         scaleX = 0.92f + 0.08f * fullscreenReveal.value
                         scaleY = 0.92f + 0.08f * fullscreenReveal.value
                         translationY = size.height * (1f - fullscreenReveal.value) * 0.035f
-                    }
-                    .background(if (darkBackground) Color.Black else Color.Transparent),
+                    },
             ) {
+                if (darkBackground) {
+                    Box(Modifier.fillMaxSize().background(Color.Black))
+                } else {
+                    // Use the player's already-prepared artwork blur as a separate
+                    // backdrop layer. Do not expose the player controls through the dialog.
+                    fullScreenBackground(Modifier.fillMaxSize())
+                }
                 AetherLyricsRenderer(
                     lines = shownLines,
                     trackKey = trackKey,
@@ -1938,6 +1945,8 @@ internal fun LyricsPanel(
     translationControl: @Composable () -> Unit = {},
     openFullscreen: Boolean = false,
     onFullscreenOpened: () -> Unit = {},
+    /** The player's cached, pre-blurred artwork layer for the AETHER full-screen view. */
+    fullScreenBackground: @Composable (Modifier) -> Unit = {},
     trackKey: String,
     playhead: LyricPlayhead,
     /** Whether a lookup for this track is still in flight. */
@@ -2001,6 +2010,7 @@ internal fun LyricsPanel(
             translationControl = translationControl,
             openFullscreen = openFullscreen,
             onFullscreenOpened = onFullscreenOpened,
+            fullScreenBackground = fullScreenBackground,
             modifier = modifier,
         )
         return
