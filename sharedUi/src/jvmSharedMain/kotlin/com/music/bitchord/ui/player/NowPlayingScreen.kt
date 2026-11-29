@@ -4433,7 +4433,9 @@ fun NowPlayingScreen(
                             // for reading, and a control parked over the words when
                             // nobody asked for the controls is one more thing between
                             // the reader and them.
-                            val translateShown = lyricsPanelVisible && lyricsControlsOpen
+                            // Keep the language toggles attached to the lyrics panel while the player deck slides away.
+                            // The panel grows into the freed space, carrying the buttons down with it.
+                            val translateShown = lyricsPanelVisible
                             val translateFade by animateFloatAsState(
                                 targetValue = if (translateShown) 1f else 0f,
                                 animationSpec = tween(if (translateShown) 220 else 160),
