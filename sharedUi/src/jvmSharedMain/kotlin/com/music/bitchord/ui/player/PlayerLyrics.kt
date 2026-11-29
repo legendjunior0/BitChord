@@ -1852,8 +1852,10 @@ private fun AlternateLyricsPanel(
         modifier = modifier
             .pointerInput(trackKey, mode) {
                 detectTapGestures(
-                    onTap = { onRevealControls() },
-                    onDoubleTap = { fullScreen = true; onFullscreenOpened() },
+                    onDoubleTap = {
+                        if (fullScreen) fullScreen = false
+                        else { fullScreen = true; onFullscreenOpened() }
+                    },
                 )
             }
             .pointerInput(trackKey, mode) {
@@ -1863,8 +1865,8 @@ private fun AlternateLyricsPanel(
                 detectVerticalDragGestures(
                     onVerticalDrag = { change, amount ->
                         travel += amount
-                        if (!handled && travel <= -threshold) { handled = true; onRevealControls() }
-                        else if (!handled && travel >= threshold) { handled = true; onHideControls() }
+                        if (!handled && travel <= -threshold) { handled = true; onHideControls() }
+                        else if (!handled && travel >= threshold) { handled = true; onRevealControls() }
                         change.consume()
                     },
                     onDragEnd = { travel = 0f; handled = false },
@@ -1880,11 +1882,7 @@ private fun AlternateLyricsPanel(
             mode = mode,
             isPlaying = isPlaying,
             darkBackground = false,
-            modifier = Modifier.fillMaxSize().then(
-                if (!fullScreen && mode == LyricsPresentationMode.CONSTELLATIONS) {
-                    Modifier.graphicsLayer { scaleX = 1.1f; scaleY = 1.1f }
-                } else Modifier,
-            ),
+            modifier = Modifier.fillMaxSize(),
         )
     }
     if (dialogVisible) {
@@ -1897,6 +1895,24 @@ private fun AlternateLyricsPanel(
                     .graphicsLayer {
                         alpha = fullscreenReveal.value
                         translationY = size.height * (1f - fullscreenReveal.value) * 0.075f
+                    }
+                    .pointerInput(trackKey, mode) {
+                        detectTapGestures(onDoubleTap = { fullScreen = false })
+                    }
+                    .pointerInput(trackKey, mode) {
+                        var distance = 0f
+                        detectVerticalDragGestures(
+                            onVerticalDrag = { change, amount ->
+                                distance += amount
+                                if (distance > 24.dp.toPx()) {
+                                    fullScreen = false
+                                    onRevealControls()
+                                }
+                                change.consume()
+                            },
+                            onDragEnd = { distance = 0f },
+                            onDragCancel = { distance = 0f },
+                        )
                     },
             ) {
                 // Keep the artwork blur and AETHER's star texture together in fullscreen.
@@ -1952,9 +1968,7 @@ private fun AlternateLyricsPanel(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 42.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(footer.uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.42f))
-                    Spacer(Modifier.height(14.dp))
-                Row(
+                    Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
