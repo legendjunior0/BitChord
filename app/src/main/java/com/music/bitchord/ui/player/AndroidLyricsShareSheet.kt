@@ -130,9 +130,11 @@ internal fun AndroidLyricsShareSheet(
     // Synced lines carry where they are sung: the share becomes a video of
     // that stretch of the song, each line lighting up as the vocal reaches it.
     val timeline = remember(request) { shareTimeline(request.lines) }
-    // Nothing would move in a video with no vocal to follow and no clip.
-    val videoPossible = timeline != null || clips.isNotEmpty()
-    val isVideo = asVideo && (clip != null || timeline != null)
+    // Unsynced/custom lyric passages can still become a short silent story video.
+    // Synced lines add the sung-word timeline and optional track audio; without
+    // timings, the exporter holds the selected lyric card over its backdrop.
+    val videoPossible = request.lines.any { it.isGap || it.text.isNotBlank() }
+    val isVideo = asVideo && videoPossible
     // Saving runs from the tap until the file is in the gallery: the export,
     // then the copy. "Saved!" only once both are done.
     var saving by remember(request) { mutableStateOf(false) }
