@@ -62,7 +62,7 @@ private class Figure(val centre: Offset, val stars: List<Star>, val start: Long,
 private class Dust(val x: Float, val y: Float, val r: Float, val a: Float, val phase: Float)
 private class Sprites(val cross: ImageBitmap, val glow: ImageBitmap)
 
-private val CameraSpring = FluidSpring(1.15f, 0.78f)
+private val CameraSpring = FluidSpring(0.78f, 0.86f)
 private val ZoomSpring = FluidSpring(0.7f, 0.82f)
 private val PopSpring = FluidSpring(0.52f, 0.62f)
 private val BloomSpring = FluidSpring(0.38f, 0.82f)
@@ -85,7 +85,7 @@ private fun chart(lines: List<LyricLine>, w: Float, h: Float): List<Figure> {
         val rnd = Random(i * 7919 + 17)
         if (n > 0) {
             heading = (heading + (rnd.nextFloat() - 0.5f) * 2.1f).coerceIn(-1.25f, 1.25f)
-            centre += Offset(cos(heading), sin(heading) * 0.85f) * (w * 0.95f)
+            centre += Offset(cos(heading), sin(heading) * 0.72f) * (w * 0.62f)
         }
         val k = units.size
         val spread = min(w * 0.74f, k * w * 0.15f)
