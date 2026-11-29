@@ -93,7 +93,7 @@ jobs:
           fi
 
       - name: Assemble optimized production release
-        run: ./gradlew --no-daemon --build-cache --parallel --max-workers=2 assembleProdRelease
+        run: ./gradlew --no-daemon --build-cache --parallel --max-workers=2 -PbitchordApkAbis=arm64-v8a -PbitchordUniversalApk=false assembleProdRelease
 
       - name: Verify signature and prepare the single universal APK
         id: package
@@ -102,9 +102,9 @@ jobs:
           set -euo pipefail
           VERSION="$(sed -n 's/.*bitchordVersionName.*= "\([^"]*\)".*/\1/p' build.gradle.kts | head -n 1)"
           test -n "$VERSION"
-          APK="$(find app/build/outputs/apk/prod/release -maxdepth 1 -type f -name '*universal*.apk' -print -quit)"
+          APK="$(find app/build/outputs/apk/prod/release -maxdepth 1 -type f -name '*arm64-v8a*.apk' -print -quit)"
           if [ -z "$APK" ]; then
-            echo "Universal production APK was not produced." >&2
+            echo "ARM64 production APK was not produced." >&2
             find app/build/outputs/apk/prod/release -maxdepth 1 -type f -print >&2 || true
             exit 1
           fi
