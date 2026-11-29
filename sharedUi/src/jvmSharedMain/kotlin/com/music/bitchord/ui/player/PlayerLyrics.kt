@@ -1824,9 +1824,11 @@ private fun AlternateLyricsPanel(
     // Keep the renderer's frame loop attached to the same interpolated playhead
     // the Original mode uses, rather than restarting animation on UI recomposition.
     val position = rememberUpdatedState(positionMs)
-    // Alternate lyrics always sit over the artwork backdrop; fullscreen adds
-    // the AETHER star texture rather than switching to a flat paper.
-    val darkBackground = false
+    // Fullscreen has three explicit backdrop states. The lyric renderer itself stays
+    // transparent in the first two so the handwriting treatment never changes.
+    // 0 = themed artwork blur, 1 = black with stars, 2 = pure AMOLED black.
+    var fullscreenBackdrop by remember(trackKey, mode) { mutableIntStateOf(0) }
+    val darkBackground = fullscreenBackdrop == 2
     var fullScreen by remember(trackKey, mode) { mutableStateOf(false) }
     var dialogVisible by remember(trackKey, mode) { mutableStateOf(false) }
     // Keep the dialog mounted through its exit animation as well as its entrance.
@@ -1851,12 +1853,10 @@ private fun AlternateLyricsPanel(
     Box(
         modifier = modifier
             .pointerInput(trackKey, mode) {
-                detectTapGestures(
-                    onDoubleTap = {
-                        if (fullScreen) fullScreen = false
-                        else { fullScreen = true; onFullscreenOpened() }
-                    },
-                )
+                detectTapGestures(onDoubleTap = {
+                    fullScreen = true
+                    onFullscreenOpened()
+                })
             }
             .pointerInput(trackKey, mode) {
                 val threshold = 48.dp.toPx()
@@ -1898,27 +1898,17 @@ private fun AlternateLyricsPanel(
                     }
                     .pointerInput(trackKey, mode) {
                         detectTapGestures(onDoubleTap = { fullScreen = false })
-                    }
-                    .pointerInput(trackKey, mode) {
-                        var distance = 0f
-                        detectVerticalDragGestures(
-                            onVerticalDrag = { change, amount ->
-                                distance += amount
-                                if (distance > 24.dp.toPx()) {
-                                    fullScreen = false
-                                    onRevealControls()
-                                }
-                                change.consume()
-                            },
-                            onDragEnd = { distance = 0f },
-                            onDragCancel = { distance = 0f },
-                        )
                     },
             ) {
-                // Keep the artwork blur and AETHER's star texture together in fullscreen.
-                fullScreenBackground(Modifier.fillMaxSize())
-                if (mode == LyricsPresentationMode.HANDWRITING) {
-                    com.music.bitchord.ui.player.aether.AetherStarfield(Modifier.fillMaxSize())
+                // Switch only the backdrop; keep the selected Aether renderer and its
+                // typography/animation untouched in every state.
+                when (fullscreenBackdrop) {
+                    0 -> fullScreenBackground(Modifier.fillMaxSize())
+                    1 -> {
+                        Box(Modifier.fillMaxSize().background(Color.Black))
+                        com.music.bitchord.ui.player.aether.AetherStarfield(Modifier.fillMaxSize())
+                    }
+                    else -> Box(Modifier.fillMaxSize().background(Color.Black))
                 }
                 AetherLyricsRenderer(
                     lines = shownLines,
@@ -1943,18 +1933,7 @@ private fun AlternateLyricsPanel(
                         Modifier.size(width = 56.dp, height = 4.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(Color.White.copy(alpha = 0.38f))
-                            .pointerInput(trackKey, mode) {
-                                var distance = 0f
-                                detectVerticalDragGestures(
-                                    onVerticalDrag = { change, amount ->
-                                        distance += amount
-                                        if (distance > 24.dp.toPx()) fullScreen = false
-                                        change.consume()
-                                    },
-                                    onDragEnd = { distance = 0f },
-                                    onDragCancel = { distance = 0f },
-                                )
-                            },
+                            .clickable { fullscreenBackdrop = (fullscreenBackdrop + 1) % 3 },
                     )
                     Spacer(Modifier.height(18.dp))
                     Text(
