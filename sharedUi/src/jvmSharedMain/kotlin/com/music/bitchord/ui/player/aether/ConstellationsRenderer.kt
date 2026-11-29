@@ -327,7 +327,7 @@ private fun DrawScope.drawFigure(
             val bloom = BloomSpring.progress(since)
             val seen = FadeSpring.progress(since)
             stamp(sprites.glow, at, 190.dp.toPx(), 0.075f * seen)
-            stamp(sprites.cross, at, 42.dp.toPx() * (1.6f - 0.6f * bloom), 1f)
+            stamp(sprites.cross, at, 50.4.dp.toPx() * (1.6f - 0.6f * bloom), 1f)
             val big = label(measurer, labels, s.word, big = true, density = this, bigStyle = bigStyle, smallStyle = smallStyle)
             val grow = 0.72f + 0.28f * pop
             val rise = (1f - pop) * 10.dp.toPx()
@@ -345,7 +345,7 @@ private fun DrawScope.drawFigure(
         } else {
             val since = if (over == Long.MAX_VALUE) Long.MAX_VALUE else t - over
             val settled = if (since == Long.MAX_VALUE) 1f else FadeSpring.progress(since)
-            stamp(sprites.cross, at, 17.dp.toPx() + 20.dp.toPx() * (1f - settled), 0.68f * alpha)
+            stamp(sprites.cross, at, (17.dp.toPx() + 20.dp.toPx() * (1f - settled)) * 1.2f, 0.82f * alpha)
             if (settled < 0.999f && live) {
                 val big = label(measurer, labels, s.word, big = true, density = this, bigStyle = bigStyle, smallStyle = smallStyle)
                 val shrink = 1f - 0.45f * settled
