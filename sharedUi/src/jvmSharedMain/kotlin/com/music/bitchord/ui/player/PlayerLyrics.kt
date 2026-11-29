@@ -1942,7 +1942,7 @@ private fun AlternateLyricsPanel(
     // Compact player -> semi-fullscreen (song card retained) gets the gentle
     // constellation enlargement; the Dialog owns its own fullscreen geometry.
     val constellationScale by animateFloatAsState(
-        targetValue = if (controlsOpen) 1f else 1.1f,
+        targetValue = if (controlsOpen) 1f else 1.035f,
         animationSpec = tween(320, easing = FastOutSlowInEasing),
         label = "constellationCompactToSemi",
     )
@@ -2029,6 +2029,7 @@ private fun AlternateLyricsPanel(
             onDismissRequest = { fullScreen = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
+            com.music.bitchord.ui.theme.HideNavigationBar(hidden = true)
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer {
