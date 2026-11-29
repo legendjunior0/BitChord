@@ -1,6 +1,9 @@
 name: Lyrics modes Android CI
 
 on:
+  push:
+    branches:
+      - feature/aether-inline-lyrics-fullscreen
   pull_request:
     branches:
       - main
