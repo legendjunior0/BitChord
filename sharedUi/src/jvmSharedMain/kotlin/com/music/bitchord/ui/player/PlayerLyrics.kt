@@ -1823,13 +1823,24 @@ private fun AlternateLyricsPanel(
     val background by PlayerSettings.aetherLyricsBackground.collectAsStateWithLifecycle()
     val darkBackground = background == AetherLyricsBackground.DARK
     var fullScreen by remember(trackKey, mode) { mutableStateOf(false) }
-    // The dialog is created at its compact starting scale, then expands into place.
-    val fullscreenReveal = remember(fullScreen) { Animatable(if (fullScreen) 0.92f else 1f) }
+    var dialogVisible by remember(trackKey, mode) { mutableStateOf(false) }
+    // Keep the dialog mounted through its exit animation as well as its entrance.
+    val fullscreenReveal = remember(trackKey, mode) { Animatable(0.92f) }
     LaunchedEffect(fullScreen) {
-        if (fullScreen) fullscreenReveal.animateTo(
-            1f,
-            animationSpec = tween(durationMillis = 460, easing = FastOutSlowInEasing),
-        )
+        if (fullScreen) {
+            dialogVisible = true
+            fullscreenReveal.snapTo(0.92f)
+            fullscreenReveal.animateTo(
+                1f,
+                animationSpec = tween(durationMillis = 460, easing = FastOutSlowInEasing),
+            )
+        } else if (dialogVisible) {
+            fullscreenReveal.animateTo(
+                0.92f,
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+            )
+            dialogVisible = false
+        }
     }
     LaunchedEffect(openFullscreen) {
         if (openFullscreen) {
@@ -1854,7 +1865,7 @@ private fun AlternateLyricsPanel(
             modifier = Modifier.fillMaxSize(),
         )
     }
-    if (fullScreen) {
+    if (dialogVisible) {
         Dialog(
             onDismissRequest = { fullScreen = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -1908,7 +1919,7 @@ private fun AlternateLyricsPanel(
                     )
                 }
                 Column(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 22.dp),
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 42.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(footer.uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.42f))
