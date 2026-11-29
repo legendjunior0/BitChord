@@ -1,0 +1,92 @@
+name: Publish Forkchord Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Set up signing and app secrets
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          {
+            echo "LASTFM_API_KEY=$LASTFM_API_KEY"
+            echo "LASTFM_SECRET=$LASTFM_SECRET"
+            echo "LISTEN_TOGETHER_SERVER=$LISTEN_TOGETHER_SERVER"
+          } > local.properties
+          echo "$KEYSTORE_BASE64" | base64 -d > bitchord-release.jks
+          {
+            echo "storeFile=bitchord-release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Read release version
+        id: meta
+        run: |
+          VERSION=$(sed -n 's/.*bitchordVersionName"] = "\\([^"]*\\)".*/\\1/p' build.gradle.kts | head -n1)
+          test -n "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed production APKs
+        run: |
+          chmod +x gradlew
+          ./gradlew clean assembleProdRelease
+
+      - name: Prepare updater-compatible APK assets
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          mkdir -p release-assets
+          shopt -s nullglob
+          for apk in app/build/outputs/apk/prod/release/*.apk; do
+            file=$(basename "$apk")
+            case "$file" in
+              *universal*) suffix="" ;;
+              *armeabi-v7a*) suffix="_armeabi-v7a" ;;
+              *arm64-v8a*) suffix="_arm64-v8a" ;;
+              *x86_64*) suffix="_x86_64" ;;
+              *) echo "Unrecognized APK output: $file"; exit 1 ;;
+            esac
+            cp "$apk" "release-assets/BitChord-${VERSION}${suffix}.apk"
+          done
+          test -f "release-assets/BitChord-${VERSION}.apk"
+          ls -lh release-assets
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Forkchord ${{ steps.meta.outputs.version }}
+          target_commitish: main
+          generate_release_notes: true
+          files: release-assets/*.apk
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
