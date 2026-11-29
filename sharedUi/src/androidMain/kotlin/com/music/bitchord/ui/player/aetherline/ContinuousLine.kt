@@ -49,6 +49,7 @@ internal fun ContinuousLine(
     trackKey: String,
     advancing: Boolean,
     description: String,
+    darkBackground: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val reduced = PlayerSettings.reduceAnimation.collectAsStateWithLifecycle().value
@@ -104,7 +105,9 @@ internal fun ContinuousLine(
         Canvas(Modifier.fillMaxSize()) {
             @Suppress("UNUSED_EXPRESSION")
             tick // read in the draw phase: a new frame redraws without recomposing
-            drawRect(LineInk.Paper)
+            // Keep the renderer transparent over the selected artwork backdrop.
+            // AETHER's black paper is used only when the user explicitly selects Dark.
+            if (darkBackground) drawRect(LineInk.Paper)
             drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, current, frame, reduced) }
         }
     }
