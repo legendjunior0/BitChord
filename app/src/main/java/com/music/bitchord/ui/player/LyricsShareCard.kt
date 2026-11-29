@@ -302,7 +302,11 @@ internal class LyricsCardPainter internal constructor(
     val height: Int get() = layout.height
 
     private val basePaint = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val scratch = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val scratch = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        isSubpixelText = true
+        isLinearText = true
+        hinting = Paint.HINTING_ON
+    }
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val fade = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
     private val growth = CharGrowth()
@@ -385,7 +389,7 @@ internal class LyricsCardPainter internal constructor(
             LyricsVideoAnimation.HANDWRITTEN -> {
                 if (row.line < active) {
                     scratch.set(row.paint)
-                    scratch.typeface = Typeface.create("cursive", Typeface.NORMAL)
+                    scratch.typeface = Typeface.create("serif", Typeface.ITALIC)
                     scratch.alpha = (row.paint.alpha * 0.42f).roundToInt()
                     canvas.drawText(row.text, placed.x, placed.baseline, scratch)
                 } else {
@@ -410,7 +414,7 @@ internal class LyricsCardPainter internal constructor(
         val count = (revealed - row.start).coerceIn(0, row.text.length)
         if (count <= 0) return
         scratch.set(row.paint)
-        scratch.typeface = Typeface.create(if (row.isSub) "sans-serif" else "cursive", Typeface.NORMAL)
+        scratch.typeface = if (row.isSub) Typeface.create("sans-serif", Typeface.NORMAL) else Typeface.create("serif", Typeface.ITALIC)
         canvas.drawText(row.text, 0, count, placed.x, placed.baseline, scratch)
         val tipX = placed.x + scratch.measureText(row.text, 0, count)
         glow.set(scratch)
