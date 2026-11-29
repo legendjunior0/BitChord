@@ -55,6 +55,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.music.bitchord.ui.player.ThinSlider
+import com.music.bitchord.ui.player.LyricsPresentationMode
+import com.music.bitchord.ui.player.AetherLyricsBackground
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -134,6 +136,8 @@ fun SongActionsMenu(
      */
     onRemoveFromHistory: (() -> Unit)? = null,
     showSleepTimer: Boolean = false,
+    /** Shows AETHER presentation and background options in the player's overflow menu. */
+    showLyricsAppearance: Boolean = false,
     /**
      * Sends the playing track back to YouTube's own upload, and keeps it there.
      * Offered for any player item that has one behind it — a substituted copy
@@ -190,12 +194,15 @@ fun SongActionsMenu(
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
+    var pickingLyricsAppearance by remember { mutableStateOf(false) }
     // A menu has no pages to swap, so Song Info opens as a dialog.
     if (showingSongInfo) SongInfoDialog(song) { showingSongInfo = false }
     // Neutral rather than the sleeve's colours: the panel floats over the page
     // or the player, and an accent pitched against the artwork's tint is not
     // guaranteed to read against the panel.
     val palette = neutralMenuPalette()
+    val lyricsMode by AppSettings.lyricsPresentationMode.collectAsStateWithLifecycle()
+    val lyricsBackground by AppSettings.aetherLyricsBackground.collectAsStateWithLifecycle()
     val liked = likeStatus == LikeStatus.LIKE
     val disliked = likeStatus == LikeStatus.DISLIKE
     // A local file or a finished download has no YouTube identity behind it to
@@ -386,7 +393,7 @@ fun SongActionsMenu(
 
         // The player's own: about the track playing right now rather than
         // about the song as a thing in a library.
-        if (showSleepTimer || onLyricsOffset != null || onAutomixOverview != null || onCopyLog != null) {
+        if (showSleepTimer || showLyricsAppearance || onLyricsOffset != null || onAutomixOverview != null || onCopyLog != null) {
             if (startsGroup()) IosMenuSeparator()
             if (showSleepTimer) {
                 ActionRow(
@@ -395,6 +402,15 @@ fun SongActionsMenu(
                     value = sleepTimerStatus(),
                     accent = palette.accent,
                 ) { pickingSleepTimer = true }
+            }
+            if (showLyricsAppearance) {
+                ActionRow(
+                    icon = SfIcons.Notes,
+                    label = "Lyrics appearance",
+                    value = lyricsMode.label,
+                    accent = palette.accent,
+                    onClick = { pickingLyricsAppearance = true },
+                )
             }
             // The same popup "Mixing" opens mid-blend, on the transition
             // still to come.
@@ -428,11 +444,65 @@ fun SongActionsMenu(
         Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             // The player's menu has the sleep timer, and swaps its rows for
             // the picker in place.
-            if (pickingSleepTimer) {
-                SleepTimerPicker(palette = palette, onBack = { pickingSleepTimer = false })
-            } else {
-                rows()
+            when {
+                pickingLyricsAppearance -> LyricsAppearancePicker(
+                    palette = palette,
+                    onBack = { pickingLyricsAppearance = false },
+                )
+                pickingSleepTimer -> SleepTimerPicker(palette = palette, onBack = { pickingSleepTimer = false })
+                else -> rows()
             }
+        }
+    }
+}
+
+
+/** The player's own AETHER controls, kept inside its existing frosted menu surface. */
+@Composable
+private fun LyricsAppearancePicker(
+    palette: ArtworkPalette,
+    onBack: () -> Unit,
+) {
+    val selectedMode by AppSettings.lyricsPresentationMode.collectAsStateWithLifecycle()
+    val selectedBackground by AppSettings.aetherLyricsBackground.collectAsStateWithLifecycle()
+
+    Column(Modifier.fillMaxWidth()) {
+        SleepTimerHeader(
+            title = "Lyrics appearance",
+            subtitle = "Choose how the player displays lyrics",
+            onBack = onBack,
+        )
+        HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+
+        LyricsPresentationMode.entries.forEach { mode ->
+            ActionRow(
+                icon = if (mode == LyricsPresentationMode.ORIGINAL) SfIcons.Notes else SfIcons.MusicNote,
+                label = mode.label,
+                value = if (mode == selectedMode) "✓" else null,
+                accent = palette.accent,
+                onClick = { AppSettings.setLyricsPresentationMode(mode) },
+            )
+        }
+
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = 6.dp),
+            thickness = 0.5.dp,
+            color = palette.divider,
+        )
+        Text(
+            text = "Full-screen background",
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.onBackgroundVariant,
+            modifier = Modifier.padding(start = 22.dp, top = 5.dp, bottom = 7.dp),
+        )
+        AetherLyricsBackground.entries.forEach { background ->
+            ActionRow(
+                icon = if (background == AetherLyricsBackground.BLURRED) SfIcons.BlurOn else SfIcons.BlurOff,
+                label = background.label,
+                value = if (background == selectedBackground) "✓" else null,
+                accent = palette.accent,
+                onClick = { AppSettings.setAetherLyricsBackground(background) },
+            )
         }
     }
 }
