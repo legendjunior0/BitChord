@@ -23,8 +23,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -107,7 +114,36 @@ internal fun ContinuousLine(
                 if (!isAdvancing && !playhead.travelling) delay(PAUSED_POLL_MS)
             }
         }
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(
+            Modifier.fillMaxSize()
+                // Mask the drawing on an offscreen layer so its four viewport edges feather
+                // away instead of cutting a moving glyph or flourish off with a hard edge.
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val fade = 30.dp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.18f)
+                    val xStop = (fade / size.width.coerceAtLeast(1f)).coerceIn(0.001f, 0.49f)
+                    val yStop = (fade / size.height.coerceAtLeast(1f)).coerceIn(0.001f, 0.49f)
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            xStop to Color.Black,
+                            (1f - xStop) to Color.Black,
+                            1f to Color.Transparent,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            yStop to Color.Black,
+                            (1f - yStop) to Color.Black,
+                            1f to Color.Transparent,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
+        ) {
             @Suppress("UNUSED_EXPRESSION")
             tick // read in the draw phase: a new frame redraws without recomposing
             // Keep the renderer transparent over the selected artwork backdrop.
