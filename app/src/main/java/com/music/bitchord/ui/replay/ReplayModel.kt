@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -56,10 +57,18 @@ class ReplayState(
  *   costing a file merge on every cold start for a page most launches never
  *   open. It also means reopening Replay re-reads: whatever has been played
  *   since is on it.
+ * @param pageOpen whether the Replay page is open (on the stack, or showing
+ *   its stories or share sheet). Only there can a tab other than Lifetime be
+ *   picked: everywhere else, the Library cards above all, the period is
+ *   Lifetime, and the page opens on Lifetime again each time.
  */
 @Composable
-fun rememberReplayState(active: Boolean): Pair<ReplayState, (ReplayPeriod) -> Unit> {
-    var period by rememberSaveable { mutableStateOf(ReplayPeriod.THIS_YEAR) }
+fun rememberReplayState(active: Boolean, pageOpen: Boolean): Pair<ReplayState, (ReplayPeriod) -> Unit> {
+    var picked by rememberSaveable { mutableStateOf(ReplayPeriod.ALL_TIME) }
+    LaunchedEffect(pageOpen) { if (!pageOpen) picked = ReplayPeriod.ALL_TIME }
+    // Read straight off [pageOpen] rather than waiting for the reset above, so
+    // the frame the page closes on already asks for Lifetime.
+    val period = if (pageOpen) picked else ReplayPeriod.ALL_TIME
     var summary by remember { mutableStateOf<ReplaySummary?>(null) }
     var loading by remember { mutableStateOf(true) }
     var memberSince by remember { mutableStateOf<String?>(null) }
@@ -68,7 +77,7 @@ fun rememberReplayState(active: Boolean): Pair<ReplayState, (ReplayPeriod) -> Un
         if (!active) return@LaunchedEffect
         // A directory listing, so off the composition's thread.
         memberSince = withContext(Dispatchers.IO) {
-            ListeningStats.months().firstOrNull()?.let {
+            ListeningStats.allMonths().firstOrNull()?.let {
                 "%02d/%02d".format(Locale.ROOT, it.monthValue, it.year % 100)
             }
         }
@@ -91,13 +100,18 @@ fun rememberReplayState(active: Boolean): Pair<ReplayState, (ReplayPeriod) -> Un
         // with the Replay closed. `collectLatest` gives the debounce for free —
         // a burst of lookups cancels each pending delay and only the last one
         // gets as far as a rebuild.
-        ArtistFacts.revision.drop(1).collectLatest {
+        // So do other devices' months, when a sync brings newer ones down.
+        merge(ArtistFacts.revision.drop(1), ListeningStats.peerRevision.drop(1)).collectLatest {
             delay(SETTLE_MILLIS)
             summary = ListeningStats.summary(period)
         }
     }
-    return ReplayState(period, summary, loading, memberSince) to
-        { next: ReplayPeriod -> period = next }
+    // The page keeps the last tab's charts up while the next one is read (see
+    // above). Outside it they would be the wrong numbers: the tab the page was
+    // left on, shown on the Library's Lifetime cards until Lifetime arrives.
+    val shown = summary?.takeIf { pageOpen || it.period == period }
+    return ReplayState(period, shown, loading || (summary != null && shown == null), memberSince) to
+        { next: ReplayPeriod -> picked = next }
 }
 
 /** How long a burst of artist lookups is allowed to settle before a rebuild. */
@@ -120,55 +134,85 @@ private fun runs(vararg parts: Pair<String, Boolean>): List<HeadlineRun> =
 fun ReplaySummary.storyHeadline(context: Context, page: ReplayStoryPage): List<HeadlineRun> = when (page) {
     ReplayStoryPage.INTRO -> runs(
         context.getString(R.string.replay_intro_start) to false,
+        " " to false,
         "Replay" to true,
+        " " to false,
         context.getString(R.string.replay_intro_end) to false,
     )
     ReplayStoryPage.MINUTES -> runs(
         context.getString(R.string.replay_minutes_start) to false,
-        context.getString(R.string.replay_minutes_value, formatMinutes(totalMs)) to true,
+        " " to false,
+        context.resources.getQuantityString(
+            R.plurals.replay_minutes_unit,
+            formatMinutes(totalMs).replace(",", "").toIntOrNull() ?: 0,
+            formatMinutes(totalMs),
+        ) to true,
+        " " to false,
         context.getString(R.string.replay_minutes_end) to false,
     )
     ReplayStoryPage.SONGS -> runs(
         context.getString(R.string.replay_songs_start) to false,
+        " " to false,
         context.replayCount(totalPlays, R.plurals.replay_song_count) to true,
-        context.getString(R.string.replay_songs_end) to false,
+        " " to false,
+        (if (period == ReplayPeriod.THIS_WEEK) context.getString(R.string.replay_songs_end_week) else context.getString(R.string.replay_songs_end)) to false,
     )
     ReplayStoryPage.ARTISTS -> runs(
-        context.getString(R.string.replay_artist_start) to false,
+        (if (period == ReplayPeriod.THIS_WEEK) context.getString(R.string.replay_artist_start_week) else context.getString(R.string.replay_artist_start)) to false,
+        " " to false,
         context.getString(R.string.replay_artist_focus) to true,
+        " " to false,
         context.getString(R.string.replay_artist_end) to false,
     )
     ReplayStoryPage.ALBUMS -> runs(
         context.getString(R.string.replay_album_start) to false,
+        " " to false,
         context.getString(R.string.replay_album_focus) to true,
+        " " to false,
         context.getString(R.string.replay_album_end) to false,
     )
     ReplayStoryPage.GENRES -> runs(
         context.getString(R.string.replay_genre_start) to false,
+        " " to false,
         context.getString(R.string.replay_genre_focus) to true,
+        " " to false,
         context.getString(R.string.replay_genre_end) to false,
     )
     ReplayStoryPage.HABITS -> runs(
         context.getString(R.string.replay_habits_start) to false,
+        " " to false,
         context.replayCount(distinctSongs, R.plurals.replay_song_count) to true,
+        " " to false,
         context.getString(R.string.replay_habits_middle) to false,
+        " " to false,
         context.replayCount(distinctArtists, R.plurals.replay_artist_count) to true,
         "." to false,
     )
     ReplayStoryPage.SUMMARY -> runs(
         context.getString(R.string.replay_summary_start) to false,
-        label to true,
-        "." to false,
+        " " to false,
+        if (period == ReplayPeriod.THIS_WEEK) context.getString(R.string.replay_summary_end_week) to true else label to true,
+        if (period == ReplayPeriod.THIS_WEEK) " in music." to false else " in music." to false,
     )
 }
 
 fun ReplayPeriod.localizedChip(context: Context): String = when (this) {
+    ReplayPeriod.THIS_WEEK -> context.getString(R.string.replay_this_week)
     ReplayPeriod.THIS_MONTH -> context.getString(R.string.this_month)
     ReplayPeriod.THIS_YEAR -> context.getString(R.string.this_year)
     ReplayPeriod.ALL_TIME -> context.getString(R.string.all_time)
 }
 
+/** The period picker's short name for each stretch — see `PeriodPicker`. */
+fun ReplayPeriod.localizedTab(context: Context): String = when (this) {
+    ReplayPeriod.THIS_WEEK -> context.getString(R.string.replay_period_weekly)
+    ReplayPeriod.THIS_MONTH -> context.getString(R.string.replay_period_monthly)
+    ReplayPeriod.THIS_YEAR -> context.getString(R.string.replay_period_yearly)
+    ReplayPeriod.ALL_TIME -> context.getString(R.string.replay_period_lifetime)
+}
+
 fun ReplaySummary.localizedLabel(context: Context): String = when (period) {
+    ReplayPeriod.THIS_WEEK -> "This week"
     ReplayPeriod.THIS_MONTH -> DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
         .format(LocalDate.now())
         .replaceFirstChar { it.titlecase(Locale.getDefault()) }
@@ -356,7 +400,7 @@ fun ReplaySummary.genreRows(limit: Int): List<ReplayRow> =
         )
     }
 
-/** One of the cards along the top of the page. */
+/** One of the Replay headline cards shown on Library and inside Replay. */
 data class ReplayHeroCard(
     val label: String,
     val value: String,
@@ -366,7 +410,8 @@ data class ReplayHeroCard(
 )
 
 /**
- * The four headline facts, in the order they are dealt.
+ * The four headline facts, in their Library navigation order: overview, songs,
+ * artists and albums.
  *
  * Minutes leads because it is the one figure that needs no context to mean
  * something. A category with nothing in it is left out rather than shown empty:
@@ -384,6 +429,17 @@ fun ReplaySummary.cards(context: Context): List<ReplayHeroCard> = buildList {
             page = ReplayStoryPage.MINUTES,
         ),
     )
+    songs.firstOrNull()?.let {
+        add(
+            ReplayHeroCard(
+                label = context.getString(R.string.top_song),
+                value = it.song.title,
+                detail = "${it.song.artist} · ${context.replayCount(it.plays, R.plurals.replay_play_count)}",
+                artworkUrl = it.song.thumbnailUrl,
+                page = ReplayStoryPage.SONGS,
+            ),
+        )
+    }
     artists.firstOrNull()?.let {
         add(
             ReplayHeroCard(
@@ -393,17 +449,6 @@ fun ReplaySummary.cards(context: Context): List<ReplayHeroCard> = buildList {
                     context.replayCount(it.plays, R.plurals.replay_play_count),
                 artworkUrl = it.artworkUrl,
                 page = ReplayStoryPage.ARTISTS,
-            ),
-        )
-    }
-    songs.firstOrNull()?.let {
-        add(
-            ReplayHeroCard(
-                label = context.getString(R.string.top_song),
-                value = it.song.title,
-                detail = "${it.song.artist} · ${context.replayCount(it.plays, R.plurals.replay_play_count)}",
-                artworkUrl = it.song.thumbnailUrl,
-                page = ReplayStoryPage.SONGS,
             ),
         )
     }
