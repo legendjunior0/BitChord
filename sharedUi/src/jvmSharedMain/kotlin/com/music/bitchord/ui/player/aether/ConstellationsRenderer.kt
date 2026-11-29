@@ -6,7 +6,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
@@ -14,9 +13,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -38,7 +35,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import org.jetbrains.compose.resources.Font
@@ -46,7 +42,6 @@ import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.eb_garamond
 import com.music.bitchord.sharedui.resources.montserrat
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -60,15 +55,13 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 private class Star(val at: Offset, val word: String, val start: Long, val reading: String)
 private class Figure(val centre: Offset, val stars: List<Star>, val start: Long, val end: Long)
 private class Dust(val x: Float, val y: Float, val r: Float, val a: Float, val phase: Float)
 private class Sprites(val cross: ImageBitmap, val glow: ImageBitmap)
 
-private val CameraSpring = FluidSpring(0.78f, 0.86f)
+private val CameraSpring = FluidSpring(1.15f, 0.78f)
 private val ZoomSpring = FluidSpring(0.7f, 0.82f)
 private val PopSpring = FluidSpring(0.52f, 0.62f)
 private val BloomSpring = FluidSpring(0.38f, 0.82f)
@@ -84,14 +77,14 @@ private fun chart(lines: List<LyricLine>, w: Float, h: Float): List<Figure> {
     var n = 0
     lines.forEachIndexed { i, line ->
         if (line.text.isBlank()) return@forEachIndexed
-        val next = lines.getOrNull(i + 1)?.timeMs
+        val next = lines.drop(i + 1).firstOrNull()?.timeMs
         val units = AetherWordTiming.units(line, next)
         if (units.isEmpty()) return@forEachIndexed
         val end = AetherWordTiming.end(line, next)
         val rnd = Random(i * 7919 + 17)
         if (n > 0) {
             heading = (heading + (rnd.nextFloat() - 0.5f) * 2.1f).coerceIn(-1.25f, 1.25f)
-            centre += Offset(cos(heading), sin(heading) * 0.72f) * (w * 0.62f)
+            centre += Offset(cos(heading), sin(heading) * 0.85f) * (w * 0.95f)
         }
         val k = units.size
         val spread = min(w * 0.74f, k * w * 0.15f)
@@ -199,24 +192,16 @@ internal fun AetherConstellations(
     val bigFont = FontFamily(Font(Res.font.eb_garamond, FontWeight.Medium))
     val smallFont = FontFamily(Font(Res.font.montserrat, FontWeight.Medium))
     val bigStyle = remember(bigFont) {
-        TextStyle(fontFamily = bigFont, fontWeight = FontWeight.Medium, fontStyle = FontStyle.Italic, fontSize = 34.sp, lineHeight = 38.sp)
+        TextStyle(fontFamily = bigFont, fontWeight = FontWeight.Medium, fontSize = 34.sp, lineHeight = 38.sp)
     }
     val smallStyle = remember(smallFont) {
-        TextStyle(fontFamily = smallFont, fontWeight = FontWeight.Medium, fontStyle = FontStyle.Italic, fontSize = 10.sp, lineHeight = 12.sp)
+        TextStyle(fontFamily = smallFont, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 12.sp)
     }
     val reduce = PlayerSettings.reduceAnimation.collectAsStateWithLifecycle().value
     BoxWithConstraints(if (darkBackground) modifier.background(Color.Black) else modifier) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
-        // Building word timings, star positions and every line's geometry can
-        // take several seconds for long synced transcripts. Never do this in
-        // composition: prepare it on a worker and keep a readable lyric on
-        // screen until the constellation field is ready.
-        val preparedFigures by produceState<List<Figure>?>(null, lines, w, h) {
-            value = null
-            value = withContext(Dispatchers.Default) { chart(lines, w, h) }
-        }
-        val figures = preparedFigures.orEmpty()
+        val figures = remember(lines, w, h) { chart(lines, w, h) }
         val dust = remember(w, h) {
             val rnd = Random(2026)
             List(150) {
@@ -235,14 +220,9 @@ internal fun AetherConstellations(
         var clock by remember { mutableLongStateOf(position.value) }
         val camera = remember(figures) { FluidPoint(figures.firstOrNull()?.centre ?: Offset.Zero, CameraSpring) }
         val zoom = remember(figures) { FluidValue(1f, ZoomSpring, unit = 1f / 400f) }
-        // Re-entering Constellations mid-song must start at the active figure,
-        // not fly from the first lyric across the whole chart with the words
-        // off-screen for several seconds.
-        var cameraInitialized by remember(figures) { mutableStateOf(false) }
         var frame by remember { mutableLongStateOf(0L) }
         var seconds by remember { mutableFloatStateOf(0f) }
         LaunchedEffect(figures, playing, reduce) {
-            if (figures.isEmpty()) return@LaunchedEffect
             var measuredUpTo = -1
             var base = position.value
             var baseAt = withFrameNanos { it }
@@ -265,12 +245,8 @@ internal fun AetherConstellations(
                     }
                 }
                 val target = figures.getOrNull(current)?.centre ?: Offset.Zero
-                if (!cameraInitialized || reduce) {
-                    // First frame after the chart is prepared: put the camera
-                    // on the current lyric immediately. Only subsequent lyric
-                    // changes use the spring travel.
+                if (reduce) {
                     camera.snap(target)
-                    cameraInitialized = true
                 } else {
                     camera.retarget(target)
                     camera.step(dt)
@@ -310,24 +286,6 @@ internal fun AetherConstellations(
                     }
                     if (alpha > 0.01f) drawFigure(f, fi == current, t, alpha, origin, measurer, labels, sprites, bigStyle, smallStyle)
                 }
-            }
-        }
-        if (preparedFigures == null) {
-            val current = lines.lastOrNull { it.timeMs <= position.value } ?: lines.firstOrNull()
-            if (current != null) {
-                androidx.compose.material3.Text(
-                    text = current.text,
-                    color = Color.White.copy(alpha = 0.92f),
-                    fontFamily = bigFont,
-                    fontStyle = FontStyle.Italic,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 34.sp,
-                    lineHeight = 38.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(horizontal = 28.dp),
-                )
             }
         }
     }
