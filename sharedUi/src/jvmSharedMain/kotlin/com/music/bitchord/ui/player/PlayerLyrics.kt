@@ -1797,6 +1797,102 @@ internal fun rememberPlayerControlsOnScroll(
  * read ahead; a couple of seconds after you stop it snaps back to the song.
  */
 /**
+ * AETHER is a full-screen visual renderer rather than a row-based LazyColumn,
+ * so it cannot attach the Original panel's long-press modifier to each lyric.
+ * This overlay gives both AETHER layouts the same line picker and sends the
+ * selected indices through the existing LyricsShareRequest/export pipeline.
+ */
+@Composable
+private fun AetherLyricsSharePicker(
+    lines: List<LyricLine>,
+    canPick: Boolean,
+    picking: Boolean,
+    picked: Set<Int>,
+    pickOverBudget: Boolean,
+    onBeginPick: () -> Unit,
+    onTogglePick: (Int) -> Unit,
+    onCancel: () -> Unit,
+    onShare: () -> Unit,
+    showActions: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (!canPick) return
+    Box(modifier) {
+        if (!picking) {
+            Text(
+                text = "Select lyrics",
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 18.dp, end = 18.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color.Black.copy(alpha = 0.48f))
+                    .clickable(onClick = onBeginPick)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            )
+        } else {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.94f))
+                    .padding(horizontal = 18.dp, vertical = 20.dp),
+            ) {
+                Text(
+                    text = "Choose lines to share",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    itemsIndexed(lines) { index, line ->
+                        if (line.text.isNotBlank()) {
+                            val selected = index in picked
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (selected) Color.White.copy(alpha = 0.18f)
+                                        else Color.White.copy(alpha = 0.055f),
+                                    )
+                                    .clickable { onTogglePick(index) }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    text = if (selected) "✓" else "○",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    text = line.text,
+                                    color = if (selected) Color.White else Color.White.copy(alpha = 0.78f),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                            }
+                        }
+                    }
+                }
+                if (showActions) {
+                    LyricsPickBar(
+                        shareEnabled = picked.isNotEmpty() && !pickOverBudget,
+                        onCancel = onCancel,
+                        onShare = onShare,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
  * AETHER-inspired alternative lyrics treatments. These are deliberately
  * display-only: unlike Original, neither layout turns lyric taps into seeks.
  */
@@ -1819,6 +1915,14 @@ private fun AlternateLyricsPanel(
     controlsOpen: Boolean,
     onRevealControls: () -> Unit,
     onHideControls: () -> Unit,
+    canPick: Boolean,
+    picking: Boolean,
+    picked: Set<Int>,
+    pickOverBudget: Boolean,
+    onBeginPick: () -> Unit,
+    onTogglePick: (Int) -> Unit,
+    onCancelPick: () -> Unit,
+    onSharePicked: () -> Unit,
     modifier: Modifier,
 ) {
     // Keep the renderer's frame loop attached to the same interpolated playhead
@@ -1905,6 +2009,19 @@ private fun AlternateLyricsPanel(
                     }
                 } else Modifier
             ),
+        )
+        AetherLyricsSharePicker(
+            lines = shownLines,
+            canPick = canPick,
+            picking = picking,
+            picked = picked,
+            pickOverBudget = pickOverBudget,
+            onBeginPick = onBeginPick,
+            onTogglePick = onTogglePick,
+            onCancel = onCancelPick,
+            onShare = onSharePicked,
+            showActions = false,
+            modifier = Modifier.fillMaxSize(),
         )
     }
     if (dialogVisible) {
@@ -2035,6 +2152,13 @@ internal fun LyricsPanel(
     onPickLine: (Int) -> Unit = {},
     /** Tap while picking: add or drop that line. */
     onTogglePick: (Int) -> Unit = {},
+    /** Opens AETHER's line selection without preselecting a row. */
+    onBeginPick: () -> Unit = {},
+    /** Completes the AETHER picker. */
+    onSharePicked: () -> Unit = {},
+    onCancelPick: () -> Unit = {},
+    /** The picker exceeded the card's character budget. */
+    pickOverBudget: Boolean = false,
     /**
      * Holds the sung line in the middle of the panel rather than at its top.
      * For the wide layouts — TV, landscape, tablet — where a column of lyrics
@@ -2078,6 +2202,14 @@ internal fun LyricsPanel(
             onRevealControls = onRevealControls,
             onHideControls = onHideControls,
             modifier = modifier,
+            canPick = canPick,
+            picking = picking,
+            picked = picked,
+            pickOverBudget = pickOverBudget,
+            onBeginPick = onBeginPick,
+            onTogglePick = onTogglePick,
+            onCancelPick = onCancelPick,
+            onSharePicked = onSharePicked,
         )
         return
     }
