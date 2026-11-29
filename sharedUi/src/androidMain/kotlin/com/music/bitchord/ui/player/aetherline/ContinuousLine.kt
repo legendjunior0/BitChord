@@ -4,6 +4,10 @@ package com.music.bitchord.ui.player.aetherline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
+import android.content.Context
+import android.util.Base64
+import androidx.compose.ui.platform.LocalContext
+import java.io.File
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,7 +69,8 @@ internal fun ContinuousLine(
         val aspect = if (constraints.maxWidth > 0) constraints.maxHeight.toFloat() / constraints.maxWidth else 1f
         // Rounded so a resize by a pixel or two doesn't rebuild the drawing.
         val shape = (aspect * 50f).toInt() / 50f
-        val outlines = remember { OutlineGlyphs() }
+        val context = LocalContext.current
+        val outlines = remember(context) { OutlineGlyphs(context) }
         val composition by produceState<LineComposition?>(null, script, trackKey, shape) {
             value = null
             value = withContext(Dispatchers.Default) {
@@ -118,11 +123,24 @@ internal fun ContinuousLine(
  * outline so the pen still draws them as line (§12.2). Slanted like the hand, sized to its
  * x-height, cached; thread-safe (the composition is prepared off the main thread).
  */
-internal class OutlineGlyphs {
+internal class OutlineGlyphs(context: Context) {
+    // Kalam is used only for Devanagari. Every other script keeps Android's normal fallback.
+    private val kalamTypeface: Typeface = runCatching {
+        val target = File(context.cacheDir, "bitchord-kalam-regular.ttf")
+        if (!target.exists() || target.length() == 0L) {
+            val encoded = context.assets.open("fonts/Kalam-Regular.ttf.b64").bufferedReader().use { it.readText() }
+            target.writeBytes(Base64.decode(encoded, Base64.DEFAULT))
+        }
+        Typeface.createFromFile(target)
+    }.getOrDefault(Typeface.DEFAULT)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.DEFAULT
         textSize = TEXT_SIZE
     }
+
+    private fun typefaceFor(text: String): Typeface =
+        if (text.any { it.code in 0x0900..0x097F || it.code in 0xA8E0..0xA8FF }) kalamTypeface
+        else Typeface.DEFAULT
     private val path = Path()
     private val cache = HashMap<Int, Glyph?>()
     private val words = HashMap<String, Glyph?>()
@@ -156,6 +174,7 @@ internal class OutlineGlyphs {
 
     private fun buildWord(word: String): Glyph? {
         path.reset()
+        paint.typeface = typefaceFor(word)
         paint.getTextPath(word, 0, word.length, 0f, 0f, path)
         // Joined letters overlap: as one outline, the pen doesn't draw the seams between them.
         val whole = Path()
@@ -175,6 +194,7 @@ internal class OutlineGlyphs {
         if (Character.isWhitespace(codePoint) || Character.getType(codePoint) == Character.CONTROL.toInt()) return null
         val text = String(Character.toChars(codePoint))
         path.reset()
+        paint.typeface = typefaceFor(text)
         paint.getTextPath(text, 0, text.length, 0f, 0f, path)
         val advance = paint.measureText(text) / 100f
         return Glyph.traced(contours(path, SLANT), advance.coerceAtLeast(0.2f))
