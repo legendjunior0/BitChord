@@ -48,7 +48,7 @@ jobs:
       - name: Read release version
         id: meta
         run: |
-          VERSION=$(sed -n 's/.*bitchordVersionName"] = "\\([^"]*\\)".*/\\1/p' build.gradle.kts | head -n1)
+          VERSION=$(grep -m1 'bitchordVersionName' build.gradle.kts | cut -d '"' -f4)
           test -n "$VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
