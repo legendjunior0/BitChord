@@ -2,7 +2,6 @@
 package com.music.bitchord.ui.player.aetherline
 
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -63,8 +62,9 @@ internal fun ContinuousLine(
             },
     ) {
         val aspect = if (constraints.maxWidth > 0) constraints.maxHeight.toFloat() / constraints.maxWidth else 1f
-        // Rounded so a resize by a pixel or two doesn't rebuild the drawing.
-        val shape = (aspect * 50f).toInt() / 50f
+        // Geometry belongs to the track, not the player's animated height. Hold the first
+        // measured aspect until the track/script changes so the renderer is never cleared mid-transition.
+        val shape = remember(trackKey, script) { (aspect * 50f).toInt() / 50f }
         val outlines = remember { OutlineGlyphs() }
         val composition by produceState<LineComposition?>(null, script, trackKey, shape) {
             value = null
@@ -114,16 +114,14 @@ internal fun ContinuousLine(
 }
 
 /**
- * Characters the hand doesn't write (another script, a symbol), traced from the system font's
- * outline so the pen still draws them as line (§12.2). Slanted like the hand, sized to its
- * x-height, cached; thread-safe (the composition is prepared off the main thread).
+ * Characters the hand does not cover are kept as whole words and drawn by Android's
+ * anti-aliased font rasterizer, not as traced outline contours.
  */
 internal class OutlineGlyphs {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.DEFAULT
         textSize = TEXT_SIZE
     }
-    private val path = Path()
     private val cache = HashMap<Int, Glyph?>()
     private val words = HashMap<String, Glyph?>()
 
@@ -155,58 +153,29 @@ internal class OutlineGlyphs {
     }
 
     private fun buildWord(word: String): Glyph? {
-        path.reset()
-        paint.getTextPath(word, 0, word.length, 0f, 0f, path)
-        // Joined letters overlap: as one outline, the pen doesn't draw the seams between them.
-        val whole = Path()
-        val traced = contours(if (whole.op(path, Path.Op.UNION)) whole else path, slant = 0f)
-        val ordered = if (LinePhraseSetter.isRightToLeft(word)) traced.sortedByDescending { edge(it, right = true) } else traced.sortedBy { edge(it, right = false) }
-        return Glyph.traced(ordered, (paint.measureText(word) / 100f).coerceAtLeast(0.2f))
-    }
-
-    /** The contour's furthest x on one side (x and y alternate in it). */
-    private fun edge(contour: FloatArray, right: Boolean): Float {
-        var at = contour[0]
-        for (i in contour.indices step 2) at = if (right) maxOf(at, contour[i]) else minOf(at, contour[i])
-        return at
+        // Keep joined scripts as whole words; native font shaping creates solid, anti-aliased forms.
+        val advance = (paint.measureText(word) / 100f).coerceAtLeast(0.2f)
+        return Glyph.traced(
+            listOf(floatArrayOf(0f, 0f, advance, 0f)),
+            advance,
+            fillText = word,
+        )
     }
 
     private fun build(codePoint: Int): Glyph? {
         if (Character.isWhitespace(codePoint) || Character.getType(codePoint) == Character.CONTROL.toInt()) return null
         val text = String(Character.toChars(codePoint))
-        path.reset()
-        paint.getTextPath(text, 0, text.length, 0f, 0f, path)
-        val advance = paint.measureText(text) / 100f
-        return Glyph.traced(contours(path, SLANT), advance.coerceAtLeast(0.2f))
-    }
-
-    private fun contours(path: Path, slant: Float): List<FloatArray> {
-        val points = path.approximate(0.6f)
-        val contours = ArrayList<FloatArray>()
-        val current = FloatList(64)
-        var lastFraction = -1f
-        var i = 0
-        while (i + 2 < points.size) {
-            val fraction = points[i]
-            // Two points with the same fraction: the path moves to a new contour.
-            if (fraction == lastFraction && current.size > 0) {
-                if (current.size >= 4) contours += current.toArray()
-                current.clear()
-            }
-            val x = points[i + 1]
-            val y = points[i + 2]
-            current.add((x - y * slant) / 100f, y / 100f)
-            lastFraction = fraction
-            i += 3
-        }
-        if (current.size >= 4) contours += current.toArray()
-        return contours
+        val advance = (paint.measureText(text) / 100f).coerceAtLeast(0.2f)
+        return Glyph.traced(
+            listOf(floatArrayOf(0f, 0f, advance, 0f)),
+            advance,
+            fillText = text,
+        )
     }
 
     private companion object {
         /** Sized so the system font's x-height meets the hand's (half an em). */
         const val TEXT_SIZE = 92f
-        const val SLANT = 0.16f
     }
 }
 

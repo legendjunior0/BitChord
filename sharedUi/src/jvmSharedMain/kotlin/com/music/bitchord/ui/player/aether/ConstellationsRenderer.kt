@@ -201,13 +201,15 @@ internal fun AetherConstellations(
     BoxWithConstraints(if (darkBackground) modifier.background(Color.Black) else modifier) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
-        val figures = remember(lines, w, h) { chart(lines, w, h) }
-        val dust = remember(w, h) {
+        // Keep lyric positions/camera anchors stable as the player sheet changes height.
+        val figures = remember(lines) { chart(lines, w, h) }
+        // Dust is normalized so the starfield still fills the viewport after a resize.
+        val dust = remember {
             val rnd = Random(2026)
             List(150) {
                 Dust(
-                    rnd.nextFloat() * w,
-                    rnd.nextFloat() * h,
+                    rnd.nextFloat(),
+                    rnd.nextFloat(),
                     0.6f + rnd.nextFloat() * 1.2f,
                     0.08f + rnd.nextFloat() * 0.32f,
                     rnd.nextFloat() * 6.28f,
@@ -266,8 +268,8 @@ internal fun AetherConstellations(
             val focus = Offset(size.width / 2f, size.height * 0.47f)
             val origin = focus - cam
             dust.forEach { d ->
-                val px = ((d.x - cam.x * 0.25f) % size.width + size.width) % size.width
-                val py = ((d.y - cam.y * 0.25f) % size.height + size.height) % size.height
+                val px = ((d.x * size.width - cam.x * 0.25f) % size.width + size.width) % size.width
+                val py = ((d.y * size.height - cam.y * 0.25f) % size.height + size.height) % size.height
                 val twinkle = 0.62f + 0.38f * sin(seconds * 0.9f + d.phase)
                 drawCircle(Color.White.copy(alpha = d.a * twinkle), radius = d.r, center = Offset(px, py))
             }

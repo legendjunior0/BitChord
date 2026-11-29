@@ -23,9 +23,8 @@ internal class Stroke(val points: FloatArray, val mark: Boolean) {
  * A character the pen can write, in em (1 em = the 100-unit grid; x-height 0.5), y down, its
  * baseline at y 0 and its box starting at x 0. [arrivalX]/[arrivalY] is the direction the pen
  * travels into the first point; [exitX]/[exitY] the direction it leaves the end of
- * [exitStroke]. [joins]: letters are joined by the pen; punctuation, numerals and traced outlines
- * are reached with a lift. [traced]: an outline taken from a system font, for a character the hand
- * doesn't write ([Glyph.traced]).
+ * [exitStroke]. [joins]: letters are joined by the pen; [traced] marks native text fallback glyphs
+ * for scripts the handwritten Latin pen does not cover.
  */
 internal class Glyph(
     val advance: Float,
@@ -37,6 +36,8 @@ internal class Glyph(
     val exitY: Float,
     val joins: Boolean,
     val traced: Boolean = false,
+    /** Native filled text for scripts the handwritten Latin pen does not cover. */
+    val fillText: String? = null,
 ) {
     val entryX: Float get() = strokes[0].points[0]
     val entryY: Float get() = strokes[0].points[1]
@@ -45,14 +46,19 @@ internal class Glyph(
 
     companion object {
         /**
-         * A character the hand doesn't write, from a system font's outline (the screen supplies
-         * [contours], each a closed polyline in em with the baseline at y 0). The pen traces the
-         * outline, lifting between contours, so it is still drawn as line, never filled.
+         * A character the handwritten pen does not cover. Layout metrics come from the system
+         * font and [fillText] is drawn as filled, anti-aliased text by the platform painter.
          */
-        fun traced(contours: List<FloatArray>, advance: Float): Glyph? {
+        fun traced(contours: List<FloatArray>, advance: Float, fillText: String? = null): Glyph? {
             val strokes = contours.filter { it.size >= 4 }.map { Stroke(it, mark = false) }
-            if (strokes.isEmpty()) return null
-            return Glyph(advance, strokes, strokes.lastIndex, 1f, 0f, 1f, 0f, joins = false, traced = true)
+            // Preserve placement metrics with a baseline route if this is native filled text.
+            val route = strokes.ifEmpty {
+                listOf(Stroke(floatArrayOf(0f, 0f, advance, 0f), mark = false))
+            }
+            return Glyph(
+                advance, route, route.lastIndex, 1f, 0f, 1f, 0f,
+                joins = false, traced = true, fillText = fillText,
+            )
         }
     }
 }

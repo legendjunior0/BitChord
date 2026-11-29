@@ -17,6 +17,9 @@ internal object Ink {
     /** The line between phrases, and the instrumental motifs. */
     const val FLOURISH: Byte = 3
 
+    /** Timing-only baseline for a filled native word; the painter draws the word itself. */
+    const val NATIVE_TEXT: Byte = 4
+
     /** How long the pen takes over a unit of each kind, relative to lettering: lifts are quick. */
     fun weight(kind: Byte): Float = when (kind) {
         LIFT -> 0.25f

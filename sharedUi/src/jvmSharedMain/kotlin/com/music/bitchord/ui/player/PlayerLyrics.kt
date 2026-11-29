@@ -1897,7 +1897,12 @@ private fun AlternateLyricsPanel(
         ) {
             Box(
                 Modifier.fillMaxSize()
-                    .aetherPixelDissolve { fullscreenReveal.value }
+                    .graphicsLayer {
+                        val progress = fullscreenReveal.value.coerceIn(0f, 1f)
+                        alpha = progress
+                        scaleX = 0.96f + 0.04f * progress
+                        scaleY = 0.96f + 0.04f * progress
+                    }
                     .pointerInput(trackKey, mode) {
                         detectTapGestures(onDoubleTap = { fullScreen = false })
                     },
@@ -1905,12 +1910,12 @@ private fun AlternateLyricsPanel(
                 // Only the backdrop changes; the selected Aether renderer remains the same.
                 when (fullscreenBackdrop) {
                     0 -> fullScreenBackground(Modifier.fillMaxSize())
-                    else -> {
-                        Box(Modifier.fillMaxSize().background(Color.Black))
-                        if (mode == LyricsPresentationMode.HANDWRITING) {
-                            com.music.bitchord.ui.player.aether.AetherStarfield(Modifier.fillMaxSize())
-                        }
-                    }
+                    else -> Box(Modifier.fillMaxSize().background(Color.Black))
+                }
+                // Handwriting uses the same starfield over Theme and Pure dark.
+                // Constellations already supply their own AETHER dust field.
+                if (mode == LyricsPresentationMode.HANDWRITING) {
+                    com.music.bitchord.ui.player.aether.AetherStarfield(Modifier.fillMaxSize())
                 }
                 AetherLyricsRenderer(
                     lines = shownLines,

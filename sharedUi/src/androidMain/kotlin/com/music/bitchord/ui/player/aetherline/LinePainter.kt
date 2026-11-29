@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import android.graphics.Typeface
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -22,11 +23,11 @@ internal object LineInk {
     /** Words already written, and the line between them. */
     // Active strokes stay clean white. Settled strokes retain a readable core;
     // their soft, layered translucency comes from the cached glow paths below.
-    val Settled = White.copy(alpha = 0.56f)
+    val Settled = White.copy(alpha = 0.45f)
     val Hair = White
-    val SettledHair = White.copy(alpha = 0.42f)
+    val SettledHair = White.copy(alpha = 0.45f)
     val Flourish = White
-    val SettledFlourish = White.copy(alpha = 0.52f)
+    val SettledFlourish = White.copy(alpha = 0.45f)
 
     /** The brightest moments: the pen, a bead just lit, a line catching the light. */
     val Spark = White
@@ -66,9 +67,14 @@ internal class LinePainter(private val density: Float) {
         strokeJoin = Paint.Join.ROUND
     }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val fallbackText = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        style = Paint.Style.FILL
+        typeface = Typeface.DEFAULT
+        textSize = 0.92f
+    }
 
-    // Not anti-aliased: drawn by the GPU, never rasterised on the render thread (see above).
-    private val glowPaint = Paint().apply {
+    // The glow is reserved for instrumental flourishes, not lyric lettering.
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
@@ -105,6 +111,11 @@ internal class LinePainter(private val density: Float) {
 
     /** One route's glow as platform paths: each glow stroke, and all of them together. */
     private class GlowPaths(val strokes: Array<Path>, val all: Path, val segments: Int)
+    private class StrokePaths(val runs: Array<Path>)
+
+    private val strokePaths = object : LinkedHashMap<InkPath, StrokePaths>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<InkPath, StrokePaths>?): Boolean = size > MAX_ROUTES
+    }
 
     // A few routes' glow paths, least recently used out first (the composition keeps eight routes).
     private val glows = object : LinkedHashMap<InkPath, GlowPaths>(16, 0.75f, true) {
@@ -128,6 +139,30 @@ internal class LinePainter(private val density: Float) {
 
     private fun glowOf(path: InkPath): GlowPaths =
         synchronized(glows) { glows[path] } ?: build(path).also { synchronized(glows) { glows[path] = it } }
+
+    /** One native path per continuous run avoids translucent round-cap buildup at every segment joint. */
+    private fun strokePathsOf(path: InkPath): StrokePaths =
+        synchronized(strokePaths) { strokePaths[path] } ?: buildStrokePaths(path).also {
+            synchronized(strokePaths) { strokePaths[path] = it }
+        }
+
+    private fun buildStrokePaths(path: InkPath): StrokePaths {
+        val routes = Array(path.runs.size / 3) { index ->
+            val start = path.runs[index * 3]
+            val end = path.runs[index * 3 + 1]
+            Path().apply {
+                if (start < end) {
+                    val first = start * 4
+                    moveTo(path.lines[first], path.lines[first + 1])
+                    for (segment in start until end) {
+                        val at = segment * 4
+                        lineTo(path.lines[at + 2], path.lines[at + 3])
+                    }
+                }
+            }
+        }
+        return StrokePaths(routes)
+    }
 
     private fun build(p: InkPath): GlowPaths {
         val gs = p.glowStrokes
@@ -229,7 +264,9 @@ internal class LinePainter(private val density: Float) {
             for (i in first..s) {
                 if (visible and (1 shl (s - i)) == 0) continue
                 val phrase = sections[i].kind == SectionKind.PHRASE
-                drawGlow(canvas, composition.geometry(i).path, i == s, phrase, if (phrase) i == currentPhrase else i >= s - 1, layer, boost, px)
+                if (!phrase) {
+                    drawGlow(canvas, composition.geometry(i).path, i == s, false, i >= s - 1, layer, boost, px)
+                }
             }
         }
         for (i in first..s) {
@@ -237,6 +274,9 @@ internal class LinePainter(private val density: Float) {
             val geometry = composition.geometry(i)
             val reveal = if (i < s) Float.MAX_VALUE else frame.tau
             drawPath(canvas, geometry.path, reveal, i == currentPhrase, i >= s - 1, px)
+            if (geometry.filledWords.isNotEmpty()) {
+                drawFilledWords(canvas, geometry.filledWords, reveal, i == currentPhrase)
+            }
             if (i == s || i == s - 1) drawBeads(canvas, geometry, reveal, px)
         }
         val section = sections[s]
@@ -285,18 +325,24 @@ internal class LinePainter(private val density: Float) {
         val segment = if (full) path.segments else path.segmentAt(reveal)
         val fraction = if (full) 0f else path.fractionIn(segment, reveal)
         val runs = path.runs
+        val completeRoutes = if (full) strokePathsOf(path).runs else null
         var r = 0
         while (r < runs.size) {
+            val runIndex = r / 3
             val start = runs[r]
             val end = runs[r + 1]
             val kind = runs[r + 2].toByte()
             r += 3
             if (start >= segment && !(start == segment && fraction > 0f)) break
-            if (kind == Ink.LIFT) continue
+            if (kind == Ink.LIFT || kind == Ink.NATIVE_TEXT) continue
             style(kind, current, recent, px)
             val whole = minOf(end, segment) - start
             if (whole > 0) {
-                canvas.drawLines(path.lines, start * 4, whole * 4, stroke)
+                if (completeRoutes != null) {
+                    canvas.drawPath(completeRoutes[runIndex], stroke)
+                } else {
+                    canvas.drawLines(path.lines, start * 4, whole * 4, stroke)
+                }
                 lastLineCalls++
                 lastSegments += whole
             }
@@ -306,6 +352,18 @@ internal class LinePainter(private val density: Float) {
                 canvas.drawLine(l[i], l[i + 1], l[i] + (l[i + 2] - l[i]) * fraction, l[i + 1] + (l[i + 3] - l[i + 1]) * fraction, stroke)
                 lastLineCalls++
             }
+        }
+    }
+
+    private fun drawFilledWords(canvas: Canvas, words: List<FilledWord>, reveal: Float, current: Boolean) {
+        fallbackText.color = if (current) ivory else settled
+        for (word in words) {
+            if (word.startTau > reveal) continue
+            canvas.save()
+            canvas.translate(word.x, word.baseline)
+            canvas.scale(word.scale, word.scale)
+            canvas.drawText(word.text, 0f, 0f, fallbackText)
+            canvas.restore()
         }
     }
 
