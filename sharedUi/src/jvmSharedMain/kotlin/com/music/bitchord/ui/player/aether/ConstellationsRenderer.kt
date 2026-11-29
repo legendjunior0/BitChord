@@ -137,6 +137,48 @@ private fun DrawScope.stamp(image: ImageBitmap, at: Offset, extent: Float, alpha
 private fun FluidSpring.progress(ms: Long): Float =
     if (ms <= 0) 0f else (1f + solve(-1f, 0f, ms / 1000f).first)
 
+/**
+ * The quiet AETHER star field, shared with fullscreen handwriting so both
+ * alternate renderers sit in the same textured visual world.
+ */
+@Composable
+internal fun AetherStarfield(modifier: Modifier = Modifier) {
+    val dust = remember {
+        val random = Random(2026)
+        List(180) {
+            Dust(
+                x = random.nextFloat(),
+                y = random.nextFloat(),
+                r = 0.45f + random.nextFloat() * 1.15f,
+                a = 0.07f + random.nextFloat() * 0.24f,
+                phase = random.nextFloat() * 6.28f,
+            )
+        }
+    }
+    var frame by remember { mutableLongStateOf(0L) }
+    var seconds by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        var last = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            seconds += ((now - last) / 1e9f).coerceIn(0f, 0.1f)
+            last = now
+            frame++
+        }
+    }
+    Canvas(modifier.fillMaxSize()) {
+        frame
+        dust.forEach { star ->
+            val twinkle = 0.58f + 0.42f * sin(seconds * 0.75f + star.phase)
+            drawCircle(
+                Color.White.copy(alpha = star.a * twinkle),
+                radius = star.r,
+                center = Offset(star.x * size.width, star.y * size.height),
+            )
+        }
+    }
+}
+
 @Composable
 internal fun AetherConstellations(
     lines: List<LyricLine>,
