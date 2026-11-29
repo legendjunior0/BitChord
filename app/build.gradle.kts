@@ -107,7 +107,7 @@ android {
         )
         // Only this fork's phone release assets are candidates for in-app updates.
         // TV builds are kept separate and are not published in the phone release.
-        buildConfigField("String", "UPDATE_APK_PREFIX", "\"BitChord-Custom-\"")
+        buildConfigField("String", "UPDATE_APK_PREFIX", "\"Forkchord-\"")
     }
 
     // CI can request a device-specific APK without dropping the other ABIs
