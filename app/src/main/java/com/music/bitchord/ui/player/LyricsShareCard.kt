@@ -663,6 +663,9 @@ private fun wrap(text: String, paint: Paint, width: Float): List<String> {
 
 // ── Card geometry ──────────────────────────────────────────────────────────
 
+private const val FALLBACK_ANIMATION_LINE_MS = 1_800L
+private val WORD_PATTERN = Regex("\\S+")
+
 private const val CARD_W = 1080
 
 /**
