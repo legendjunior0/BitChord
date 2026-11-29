@@ -2103,18 +2103,20 @@ private fun AlternateLyricsPanel(
                         maxLines = 1,
                     )
                 }
-                Column(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 42.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    romanizationControl()
-                    translationControl()
-                }
+                if (!picking) {
+                    Column(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 42.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            romanizationControl()
+                            translationControl()
+                        }
+                    }
                 }
             }
         }
