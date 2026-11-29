@@ -2670,6 +2670,9 @@ fun NowPlayingScreen(
                                     title = song.title,
                                     openFullscreen = openAetherFullscreen,
                                     onFullscreenOpened = { openAetherFullscreen = false },
+                                    fullScreenBackground = { backdropModifier ->
+                                        FullArtworkBlurBackdrop(currentFullArtworkBlurImage.value, backdropModifier)
+                                    },
                                     romanizationControl = {
                                         RomanizationToggleButton(
                                             state = lyricsTranslation.romanizationState,
@@ -4378,6 +4381,9 @@ fun NowPlayingScreen(
                                         title = song.title,
                                         openFullscreen = openAetherFullscreen,
                                         onFullscreenOpened = { openAetherFullscreen = false },
+                                    fullScreenBackground = { backdropModifier ->
+                                        FullArtworkBlurBackdrop(currentFullArtworkBlurImage.value, backdropModifier)
+                                    },
                                         romanizationControl = {
                                             RomanizationToggleButton(
                                                 state = lyricsTranslation.romanizationState,
