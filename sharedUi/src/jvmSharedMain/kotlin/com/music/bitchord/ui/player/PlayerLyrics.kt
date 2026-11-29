@@ -1951,11 +1951,16 @@ private fun AlternateLyricsPanel(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
-                        Modifier.size(width = 56.dp, height = 4.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.White.copy(alpha = 0.38f))
+                        Modifier.size(width = 64.dp, height = 32.dp)
                             .clickable { fullscreenBackdrop = (fullscreenBackdrop + 1) % 3 },
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier.size(width = 56.dp, height = 4.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color.White.copy(alpha = 0.42f)),
+                        )
+                    }
                     Spacer(Modifier.height(18.dp))
                     Text(
                         text = title.uppercase(),
