@@ -759,6 +759,7 @@ private fun SlidingPlayerDeck(
     reveal: Animatable<Float, AnimationVector1D>,
     modifier: Modifier = Modifier,
     fadeIn: () -> Boolean = { false },
+    onBackgroundTap: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     var mounted by remember { mutableStateOf(visible) }
@@ -836,7 +837,16 @@ private fun SlidingPlayerDeck(
                     awaitPointerEventScope {
                         while (true) awaitPointerEvent()
                     }
-                },
+                }
+                .then(
+                    onBackgroundTap?.let { callback ->
+                        Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = callback,
+                        )
+                    } ?: Modifier,
+                ),
         ) {
             content()
         }
@@ -4589,6 +4599,9 @@ fun NowPlayingScreen(
                         // Asked when the deck is shown rather than read here — [p]
                         // read in this scope recomposes the whole player with it.
                         fadeIn = { !lyricsOpen && !queueOpen && p() > 0f },
+                        onBackgroundTap = {
+                            if (lyricsOpen && lyricsControlsOpen) lyricsControlsOpen = false
+                        },
                     ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
