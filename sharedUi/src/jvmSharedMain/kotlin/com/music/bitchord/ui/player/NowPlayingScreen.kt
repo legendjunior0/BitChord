@@ -1211,9 +1211,17 @@ fun NowPlayingScreen(
         delay(600)
         playerPrewarmStage = 1 // 128px backdrop decode + CPU blur
         delay(650)
-        playerPrewarmStage = 2 // lyrics layout
+        playerPrewarmStage = maxOf(playerPrewarmStage, 2) // lyrics layout
         delay(650)
-        playerPrewarmStage = 3 // queue layout and initial scroll
+        playerPrewarmStage = maxOf(playerPrewarmStage, 3) // queue layout and initial scroll
+    }
+    // Once lyrics arrive, pre-compose their measured layout offscreen. This
+    // prevents the first compact -> semi-fullscreen open from waiting for the
+    // lyric tree to be built after the sleeve has already moved out of view.
+    LaunchedEffect(song.videoId, lyrics) {
+        if (!lyrics.isNullOrEmpty()) {
+            playerPrewarmStage = maxOf(playerPrewarmStage, 2)
+        }
     }
     // Whether the lyrics or queue list is actively mid-scroll. The player's own
     // swipe gestures — skip-by-drag and the dismiss band — are suppressed for
