@@ -2714,6 +2714,10 @@ fun NowPlayingScreen(
                                     picked = lyricPicker.picks,
                                     onPickLine = lyricPicker.pick,
                                     onTogglePick = lyricPicker.toggle,
+                                    onBeginPick = lyricPicker.beginPicking,
+                                    onSharePicked = lyricPicker.share,
+                                    onCancelPick = lyricPicker.cancel,
+                                    pickOverBudget = lyricPicker.overBudget,
                                     centerFocus = true,
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -4427,6 +4431,10 @@ fun NowPlayingScreen(
                                         picked = lyricPicker.picks,
                                         onPickLine = lyricPicker.pick,
                                         onTogglePick = lyricPicker.toggle,
+                                        onBeginPick = lyricPicker.beginPicking,
+                                        onSharePicked = lyricPicker.share,
+                                        onCancelPick = lyricPicker.cancel,
+                                        pickOverBudget = lyricPicker.overBudget,
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 }
