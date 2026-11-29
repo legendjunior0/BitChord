@@ -2067,6 +2067,19 @@ private fun AlternateLyricsPanel(
                     darkBackground = darkBackground,
                     modifier = Modifier.fillMaxSize(),
                 )
+                AetherLyricsSharePicker(
+                    lines = shownLines,
+                    canPick = canPick,
+                    picking = picking,
+                    picked = picked,
+                    pickOverBudget = pickOverBudget,
+                    onBeginPick = onBeginPick,
+                    onTogglePick = onTogglePick,
+                    onCancel = onCancelPick,
+                    onShare = onSharePicked,
+                    showActions = true,
+                    modifier = Modifier.fillMaxSize(),
+                )
                 Column(
                     Modifier.align(Alignment.TopCenter).padding(top = 44.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
