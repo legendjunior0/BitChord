@@ -796,6 +796,9 @@
     <string name="lyrics_share_image">Image</string>
     <string name="lyrics_share_saving">Saving…</string>
     <string name="lyrics_share_gradient">Gradient</string>
+    <string name="lyrics_animation_constellation">Constellation</string>
+    <string name="lyrics_animation_line_by_line">Line by line</string>
+    <string name="lyrics_animation_handwritten">Handwritten</string>
     <string name="lyrics_share_apple_canvas" translatable="false">Apple</string>
     <string name="lyrics_share_spotify_canvas" translatable="false">Spotify</string>
     <string name="lyrics_share_show_logo">Show BitChord logo</string>
