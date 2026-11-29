@@ -1835,13 +1835,8 @@ private fun AlternateLyricsPanel(
         fullscreenBackdrop = if (selectedBackground == AetherLyricsBackground.DARK) 1 else 0
     }
     val darkBackground = fullscreenBackdrop == 2
-    // Compact player -> semi-fullscreen (song card retained) gets the gentle
-    // constellation enlargement; the Dialog owns its own fullscreen geometry.
-    val constellationScale by animateFloatAsState(
-        targetValue = if (controlsOpen) 1f else 1.1f,
-        animationSpec = tween(320, easing = FastOutSlowInEasing),
-        label = "constellationCompactToSemi",
-    )
+    // Compact and semi-fullscreen use the same renderer scale. The Dialog
+    // owns the separate fullscreen transition and its own fullscreen geometry.
     var fullScreen by remember(trackKey, mode) { mutableStateOf(false) }
     var dialogVisible by remember(trackKey, mode) { mutableStateOf(false) }
     // Keep the dialog mounted through its exit animation as well as its entrance.
@@ -1897,14 +1892,7 @@ private fun AlternateLyricsPanel(
             mode = mode,
             isPlaying = isPlaying,
             darkBackground = false,
-            modifier = Modifier.fillMaxSize().then(
-                if (mode == LyricsPresentationMode.CONSTELLATIONS) {
-                    Modifier.graphicsLayer {
-                        scaleX = constellationScale
-                        scaleY = constellationScale
-                    }
-                } else Modifier
-            ),
+            modifier = Modifier.fillMaxSize(),
         )
     }
     if (dialogVisible) {
