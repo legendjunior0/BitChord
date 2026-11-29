@@ -36,7 +36,8 @@ jobs:
         with:
           cache-cleanup: on-success
 
-      - name: Validate and configure release signing
+      - name: Configure release signing when repository secrets exist
+        id: signing
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -48,27 +49,28 @@ jobs:
           LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER }}
         run: |
           set -euo pipefail
-          : "${KEYSTORE_BASE64:?Missing GitHub secret KEYSTORE_BASE64}"
-          : "${KEYSTORE_PASSWORD:?Missing GitHub secret KEYSTORE_PASSWORD}"
-          : "${KEY_ALIAS:?Missing GitHub secret KEY_ALIAS}"
-          : "${KEY_PASSWORD:?Missing GitHub secret KEY_PASSWORD}"
+          {
+            printf 'LASTFM_API_KEY=%s\n' "$LASTFM_API_KEY"
+            printf 'LASTFM_SECRET=%s\n' "$LASTFM_SECRET"
+            printf 'LISTEN_TOGETHER_SERVER=%s\n' "$LISTEN_TOGETHER_SERVER"
+          } > local.properties
+
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Release signing secrets are missing. This run may validate an unsigned APK only; no GitHub Release will be published."
+            exit 0
+          fi
 
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > bitchord-release.jks
           test -s bitchord-release.jks
           keytool -list -keystore bitchord-release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
-
           {
             printf 'storeFile=bitchord-release.jks\n'
             printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
             printf 'keyAlias=%s\n' "$KEY_ALIAS"
             printf 'keyPassword=%s\n' "$KEY_PASSWORD"
           } > keystore.properties
-
-          {
-            printf 'LASTFM_API_KEY=%s\n' "$LASTFM_API_KEY"
-            printf 'LASTFM_SECRET=%s\n' "$LASTFM_SECRET"
-            printf 'LISTEN_TOGETHER_SERVER=%s\n' "$LISTEN_TOGETHER_SERVER"
-          } > local.properties
+          echo "signed=true" >> "$GITHUB_OUTPUT"
 
       - name: Assemble optimized production release
         run: ./gradlew --no-daemon --build-cache --parallel --max-workers=2 assembleProdRelease
@@ -88,9 +90,13 @@ jobs:
           fi
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
           mkdir -p dist
-          OUTPUT="BitChord-Custom-v${VERSION}.apk"
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            "$APKSIGNER" verify --verbose --print-certs "$APK"
+            OUTPUT="BitChord-Custom-v${VERSION}.apk"
+          else
+            OUTPUT="BitChord-Custom-v${VERSION}-unsigned.apk"
+          fi
           cp "$APK" "dist/$OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "apk=dist/$OUTPUT" >> "$GITHUB_OUTPUT"
@@ -104,7 +110,7 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub release for in-app updates
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && steps.signing.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
           name: BitChord Custom v${{ steps.package.outputs.version }}
