@@ -30,6 +30,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -1815,30 +1816,28 @@ private fun AlternateLyricsPanel(
     openFullscreen: Boolean,
     onFullscreenOpened: () -> Unit,
     fullScreenBackground: @Composable (Modifier) -> Unit,
+    controlsOpen: Boolean,
+    onRevealControls: () -> Unit,
+    onHideControls: () -> Unit,
     modifier: Modifier,
 ) {
     // Keep the renderer's frame loop attached to the same interpolated playhead
     // the Original mode uses, rather than restarting animation on UI recomposition.
     val position = rememberUpdatedState(positionMs)
-    val background by PlayerSettings.aetherLyricsBackground.collectAsStateWithLifecycle()
-    val darkBackground = background == AetherLyricsBackground.DARK
+    // Alternate lyrics always sit over the artwork backdrop; fullscreen adds
+    // the AETHER star texture rather than switching to a flat paper.
+    val darkBackground = false
     var fullScreen by remember(trackKey, mode) { mutableStateOf(false) }
     var dialogVisible by remember(trackKey, mode) { mutableStateOf(false) }
     // Keep the dialog mounted through its exit animation as well as its entrance.
-    val fullscreenReveal = remember(trackKey, mode) { Animatable(0.92f) }
+    val fullscreenReveal = remember(trackKey, mode) { Animatable(0f) }
     LaunchedEffect(fullScreen) {
         if (fullScreen) {
             dialogVisible = true
-            fullscreenReveal.snapTo(0.92f)
-            fullscreenReveal.animateTo(
-                1f,
-                animationSpec = tween(durationMillis = 460, easing = FastOutSlowInEasing),
-            )
+            fullscreenReveal.snapTo(0f)
+            fullscreenReveal.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
         } else if (dialogVisible) {
-            fullscreenReveal.animateTo(
-                0.92f,
-                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-            )
+            fullscreenReveal.animateTo(0f, tween(260, easing = FastOutSlowInEasing))
             dialogVisible = false
         }
     }
@@ -1850,9 +1849,28 @@ private fun AlternateLyricsPanel(
     }
     val shownLines = displayLines ?: lines
     Box(
-        modifier = modifier.pointerInput(trackKey, mode) {
-            detectTapGestures(onDoubleTap = { fullScreen = true })
-        },
+        modifier = modifier
+            .pointerInput(trackKey, mode) {
+                detectTapGestures(
+                    onTap = { onRevealControls() },
+                    onDoubleTap = { fullScreen = true; onFullscreenOpened() },
+                )
+            }
+            .pointerInput(trackKey, mode) {
+                val threshold = 48.dp.toPx()
+                var travel = 0f
+                var handled = false
+                detectVerticalDragGestures(
+                    onVerticalDrag = { change, amount ->
+                        travel += amount
+                        if (!handled && travel <= -threshold) { handled = true; onRevealControls() }
+                        else if (!handled && travel >= threshold) { handled = true; onHideControls() }
+                        change.consume()
+                    },
+                    onDragEnd = { travel = 0f; handled = false },
+                    onDragCancel = { travel = 0f; handled = false },
+                )
+            },
     ) {
         AetherLyricsRenderer(
             lines = shownLines,
@@ -1862,7 +1880,11 @@ private fun AlternateLyricsPanel(
             mode = mode,
             isPlaying = isPlaying,
             darkBackground = false,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(
+                if (!fullScreen && mode == LyricsPresentationMode.CONSTELLATIONS) {
+                    Modifier.graphicsLayer { scaleX = 1.1f; scaleY = 1.1f }
+                } else Modifier,
+            ),
         )
     }
     if (dialogVisible) {
@@ -1874,17 +1896,13 @@ private fun AlternateLyricsPanel(
                 Modifier.fillMaxSize()
                     .graphicsLayer {
                         alpha = fullscreenReveal.value
-                        scaleX = 0.92f + 0.08f * fullscreenReveal.value
-                        scaleY = 0.92f + 0.08f * fullscreenReveal.value
-                        translationY = size.height * (1f - fullscreenReveal.value) * 0.035f
+                        translationY = size.height * (1f - fullscreenReveal.value) * 0.075f
                     },
             ) {
-                if (darkBackground) {
-                    Box(Modifier.fillMaxSize().background(Color.Black))
-                } else {
-                    // Use the player's already-prepared artwork blur as a separate
-                    // backdrop layer. Do not expose the player controls through the dialog.
-                    fullScreenBackground(Modifier.fillMaxSize())
+                // Keep the artwork blur and AETHER's star texture together in fullscreen.
+                fullScreenBackground(Modifier.fillMaxSize())
+                if (mode == LyricsPresentationMode.HANDWRITING) {
+                    com.music.bitchord.ui.player.aether.AetherStarfield(Modifier.fillMaxSize())
                 }
                 AetherLyricsRenderer(
                     lines = shownLines,
@@ -1908,7 +1926,19 @@ private fun AlternateLyricsPanel(
                     Box(
                         Modifier.size(width = 56.dp, height = 4.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color.White.copy(alpha = 0.38f)),
+                            .background(Color.White.copy(alpha = 0.38f))
+                            .pointerInput(trackKey, mode) {
+                                var distance = 0f
+                                detectVerticalDragGestures(
+                                    onVerticalDrag = { change, amount ->
+                                        distance += amount
+                                        if (distance > 24.dp.toPx()) fullScreen = false
+                                        change.consume()
+                                    },
+                                    onDragEnd = { distance = 0f },
+                                    onDragCancel = { distance = 0f },
+                                )
+                            },
                     )
                     Spacer(Modifier.height(18.dp))
                     Text(
@@ -2022,6 +2052,9 @@ internal fun LyricsPanel(
             openFullscreen = openFullscreen,
             onFullscreenOpened = onFullscreenOpened,
             fullScreenBackground = fullScreenBackground,
+            controlsOpen = controlsOpen,
+            onRevealControls = onRevealControls,
+            onHideControls = onHideControls,
             modifier = modifier,
         )
         return
