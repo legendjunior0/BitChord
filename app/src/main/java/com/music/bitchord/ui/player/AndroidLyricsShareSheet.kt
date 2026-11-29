@@ -428,6 +428,7 @@ private const val PREVIEW_SCREEN_SHARE = 0.3f
 
 /** A beat on the finished verse before the preview loops back to the start. */
 private const val PREVIEW_REST_MS = 1_200L
+private const val UNSYNCED_PREVIEW_MS = 10_000L
 
 /** The black over the Canvas clip in the preview: the export's 60% dim. */
 private const val CLIP_SCRIM = 0.4f
