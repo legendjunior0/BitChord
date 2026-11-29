@@ -1829,6 +1829,13 @@ private fun AlternateLyricsPanel(
     // 0 = themed artwork blur, 1 = black with stars, 2 = pure AMOLED black.
     var fullscreenBackdrop by remember(trackKey, mode) { mutableIntStateOf(0) }
     val darkBackground = fullscreenBackdrop == 2
+    // Compact player -> semi-fullscreen (song card retained) gets the gentle
+    // constellation enlargement; the Dialog owns its own fullscreen geometry.
+    val constellationScale by animateFloatAsState(
+        targetValue = if (controlsOpen) 1f else 1.1f,
+        animationSpec = tween(320, easing = FastOutSlowInEasing),
+        label = "constellationCompactToSemi",
+    )
     var fullScreen by remember(trackKey, mode) { mutableStateOf(false) }
     var dialogVisible by remember(trackKey, mode) { mutableStateOf(false) }
     // Keep the dialog mounted through its exit animation as well as its entrance.
@@ -1882,7 +1889,14 @@ private fun AlternateLyricsPanel(
             mode = mode,
             isPlaying = isPlaying,
             darkBackground = false,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(
+                if (mode == LyricsPresentationMode.CONSTELLATIONS) {
+                    Modifier.graphicsLayer {
+                        scaleX = constellationScale
+                        scaleY = constellationScale
+                    }
+                } else Modifier
+            ),
         )
     }
     if (dialogVisible) {
@@ -1902,13 +1916,19 @@ private fun AlternateLyricsPanel(
             ) {
                 // Switch only the backdrop; keep the selected Aether renderer and its
                 // typography/animation untouched in every state.
-                when (fullscreenBackdrop) {
-                    0 -> fullScreenBackground(Modifier.fillMaxSize())
-                    1 -> {
-                        Box(Modifier.fillMaxSize().background(Color.Black))
-                        com.music.bitchord.ui.player.aether.AetherStarfield(Modifier.fillMaxSize())
+                AnimatedContent(
+                    targetState = fullscreenBackdrop,
+                    transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(260)) },
+                    label = "lyricsFullscreenBackdrop",
+                ) { backdrop ->
+                    when (backdrop) {
+                        0 -> fullScreenBackground(Modifier.fillMaxSize())
+                        1 -> {
+                            Box(Modifier.fillMaxSize().background(Color.Black))
+                            com.music.bitchord.ui.player.aether.AetherStarfield(Modifier.fillMaxSize())
+                        }
+                        else -> Box(Modifier.fillMaxSize().background(Color.Black))
                     }
-                    else -> Box(Modifier.fillMaxSize().background(Color.Black))
                 }
                 AetherLyricsRenderer(
                     lines = shownLines,
