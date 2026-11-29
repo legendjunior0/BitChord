@@ -48,6 +48,7 @@ internal actual fun AetherLyricsRenderer(
                     trackKey = trackKey,
                     advancing = isPlaying,
                     description = "Lyrics written by hand",
+                    darkBackground = darkBackground,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
