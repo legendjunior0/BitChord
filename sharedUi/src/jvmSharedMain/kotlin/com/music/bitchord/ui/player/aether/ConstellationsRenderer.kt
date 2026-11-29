@@ -77,7 +77,7 @@ private fun chart(lines: List<LyricLine>, w: Float, h: Float): List<Figure> {
     var n = 0
     lines.forEachIndexed { i, line ->
         if (line.text.isBlank()) return@forEachIndexed
-        val next = lines.drop(i + 1).firstOrNull()?.timeMs
+        val next = lines.getOrNull(i + 1)?.timeMs
         val units = AetherWordTiming.units(line, next)
         if (units.isEmpty()) return@forEachIndexed
         val end = AetherWordTiming.end(line, next)

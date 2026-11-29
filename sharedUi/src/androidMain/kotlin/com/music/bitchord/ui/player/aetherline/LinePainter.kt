@@ -21,7 +21,7 @@ internal object LineInk {
 
     /** Words already written, and the line between them. */
     // Active strokes stay clean white. Settled strokes retain a readable core;
-    // their frosted appearance is supplied by a separate soft shadow pass.
+    // their soft, layered translucency comes from the cached glow paths below.
     val Settled = White.copy(alpha = 0.56f)
     val Hair = White
     val SettledHair = White.copy(alpha = 0.42f)
@@ -314,20 +314,14 @@ internal class LinePainter(private val density: Float) {
             Ink.LETTER -> {
                 stroke.color = if (current) ivory else settled
                 stroke.strokeWidth = LETTER_DP * density * px
-                if (current) stroke.clearShadowLayer()
-                else stroke.setShadowLayer(7f * density * px, 0f, 0f, 0x55FFFFFF)
             }
             Ink.HAIR -> {
                 stroke.color = if (current) hair else settledHair
                 stroke.strokeWidth = HAIR_DP * density * px
-                if (current) stroke.clearShadowLayer()
-                else stroke.setShadowLayer(5f * density * px, 0f, 0f, 0x44FFFFFF)
             }
             else -> {
                 stroke.color = if (recent) flourish else settledFlourish
                 stroke.strokeWidth = FLOURISH_DP * density * px
-                if (recent) stroke.clearShadowLayer()
-                else stroke.setShadowLayer(6f * density * px, 0f, 0f, 0x4AFFFFFF)
             }
         }
     }
@@ -459,10 +453,11 @@ internal class LinePainter(private val density: Float) {
 /** [from] mixed toward [to] by [k] (0–1), opaque, without allocating. */
 internal fun mix(from: Int, to: Int, k: Float): Int {
     val t = k.coerceIn(0f, 1f)
+    val a = mixChannel(from ushr 24, to ushr 24, t)
     val r = mixChannel(from shr 16, to shr 16, t)
     val g = mixChannel(from shr 8, to shr 8, t)
     val b = mixChannel(from, to, t)
-    return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    return (a shl 24) or (r shl 16) or (g shl 8) or b
 }
 
 private fun mixChannel(from: Int, to: Int, t: Float): Int {

@@ -1825,23 +1825,15 @@ private fun AlternateLyricsPanel(
     // the Original mode uses, rather than restarting animation on UI recomposition.
     val position = rememberUpdatedState(positionMs)
     val selectedBackground by PlayerSettings.aetherLyricsBackground.collectAsStateWithLifecycle()
-    // 0 = themed artwork blur, 1 = black with stars, 2 = pure AMOLED black.
-    // The saved Aether preference selects the initial backdrop; the fullscreen pill
-    // cycles locally without changing the user's persistent setting.
+    // The two fullscreen-only looks: the artwork theme or AETHER's starfield.
+    // The saved preference selects the initial look; the pill switches between them.
     var fullscreenBackdrop by remember(trackKey, mode) {
         mutableIntStateOf(if (selectedBackground == AetherLyricsBackground.DARK) 1 else 0)
     }
     LaunchedEffect(selectedBackground) {
         fullscreenBackdrop = if (selectedBackground == AetherLyricsBackground.DARK) 1 else 0
     }
-    val darkBackground = fullscreenBackdrop == 2
-    // Compact player -> semi-fullscreen (song card retained) gets the gentle
-    // constellation enlargement; the Dialog owns its own fullscreen geometry.
-    val constellationScale by animateFloatAsState(
-        targetValue = if (controlsOpen) 1f else 1.1f,
-        animationSpec = tween(320, easing = FastOutSlowInEasing),
-        label = "constellationCompactToSemi",
-    )
+    val darkBackground = fullscreenBackdrop == 1
     var fullScreen by remember(trackKey, mode) { mutableStateOf(false) }
     var dialogVisible by remember(trackKey, mode) { mutableStateOf(false) }
     // Keep the dialog mounted through its exit animation as well as its entrance.
@@ -1887,12 +1879,6 @@ private fun AlternateLyricsPanel(
                 )
             },
     ) {
-        if (selectedBackground == AetherLyricsBackground.DARK) {
-            Box(Modifier.fillMaxSize().background(Color.Black))
-            if (mode == LyricsPresentationMode.HANDWRITING) {
-                com.music.bitchord.ui.player.aether.AetherStarfield(Modifier.fillMaxSize())
-            }
-        }
         AetherLyricsRenderer(
             lines = shownLines,
             trackKey = trackKey,
@@ -1900,15 +1886,8 @@ private fun AlternateLyricsPanel(
             durationMs = durationMs,
             mode = mode,
             isPlaying = isPlaying,
-            darkBackground = selectedBackground == AetherLyricsBackground.DARK,
-            modifier = Modifier.fillMaxSize().then(
-                if (mode == LyricsPresentationMode.CONSTELLATIONS) {
-                    Modifier.graphicsLayer {
-                        scaleX = constellationScale
-                        scaleY = constellationScale
-                    }
-                } else Modifier
-            ),
+            darkBackground = false,
+            modifier = Modifier.fillMaxSize(),
         )
     }
     if (dialogVisible) {
@@ -1918,33 +1897,27 @@ private fun AlternateLyricsPanel(
         ) {
             Box(
                 Modifier.fillMaxSize()
-                    .graphicsLayer {
-                        alpha = fullscreenReveal.value
-                        translationY = size.height * (1f - fullscreenReveal.value) * 0.075f
-                    }
+                    .aetherPixelDissolve { fullscreenReveal.value }
                     .pointerInput(trackKey, mode) {
                         detectTapGestures(onDoubleTap = { fullScreen = false })
                     },
             ) {
-                // Switch only the backdrop; keep the selected Aether renderer and its
-                // typography/animation untouched in every state.
+                // Only the backdrop changes; the selected Aether renderer remains the same.
                 when (fullscreenBackdrop) {
                     0 -> fullScreenBackground(Modifier.fillMaxSize())
-                    1 -> {
+                    else -> {
                         Box(Modifier.fillMaxSize().background(Color.Black))
-                        com.music.bitchord.ui.player.aether.AetherStarfield(Modifier.fillMaxSize())
+                        if (mode == LyricsPresentationMode.HANDWRITING) {
+                            com.music.bitchord.ui.player.aether.AetherStarfield(Modifier.fillMaxSize())
+                        }
                     }
-                    else -> Box(Modifier.fillMaxSize().background(Color.Black))
                 }
                 AetherLyricsRenderer(
                     lines = shownLines,
                     trackKey = trackKey,
                     position = position,
                     durationMs = durationMs,
-                    // AMOLED mode deliberately restores AETHER's original
-                    // constellation typography and motion. The blur and
-                    // starfield modes retain the custom handwriting treatment.
-                    mode = if (fullscreenBackdrop == 2) LyricsPresentationMode.CONSTELLATIONS else mode,
+                    mode = mode,
                     isPlaying = isPlaying,
                     darkBackground = darkBackground,
                     modifier = Modifier.fillMaxSize(),
@@ -1955,7 +1928,7 @@ private fun AlternateLyricsPanel(
                 ) {
                     Box(
                         Modifier.size(width = 64.dp, height = 32.dp)
-                            .clickable { fullscreenBackdrop = (fullscreenBackdrop + 1) % 3 },
+                            .clickable { fullscreenBackdrop = (fullscreenBackdrop + 1) % 2 },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
