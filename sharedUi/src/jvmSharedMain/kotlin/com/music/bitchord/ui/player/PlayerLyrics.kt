@@ -1824,10 +1824,16 @@ private fun AlternateLyricsPanel(
     // Keep the renderer's frame loop attached to the same interpolated playhead
     // the Original mode uses, rather than restarting animation on UI recomposition.
     val position = rememberUpdatedState(positionMs)
-    // Fullscreen has three explicit backdrop states. The lyric renderer itself stays
-    // transparent in the first two so the handwriting treatment never changes.
+    val selectedBackground by PlayerSettings.aetherLyricsBackground.collectAsStateWithLifecycle()
     // 0 = themed artwork blur, 1 = black with stars, 2 = pure AMOLED black.
-    var fullscreenBackdrop by remember(trackKey, mode) { mutableIntStateOf(0) }
+    // The saved Aether preference selects the initial backdrop; the fullscreen pill
+    // cycles locally without changing the user's persistent setting.
+    var fullscreenBackdrop by remember(trackKey, mode) {
+        mutableIntStateOf(if (selectedBackground == AetherLyricsBackground.DARK) 1 else 0)
+    }
+    LaunchedEffect(selectedBackground) {
+        fullscreenBackdrop = if (selectedBackground == AetherLyricsBackground.DARK) 1 else 0
+    }
     val darkBackground = fullscreenBackdrop == 2
     // Compact player -> semi-fullscreen (song card retained) gets the gentle
     // constellation enlargement; the Dialog owns its own fullscreen geometry.
@@ -1881,6 +1887,12 @@ private fun AlternateLyricsPanel(
                 )
             },
     ) {
+        if (selectedBackground == AetherLyricsBackground.DARK) {
+            Box(Modifier.fillMaxSize().background(Color.Black))
+            if (mode == LyricsPresentationMode.HANDWRITING) {
+                com.music.bitchord.ui.player.aether.AetherStarfield(Modifier.fillMaxSize())
+            }
+        }
         AetherLyricsRenderer(
             lines = shownLines,
             trackKey = trackKey,
@@ -1888,7 +1900,7 @@ private fun AlternateLyricsPanel(
             durationMs = durationMs,
             mode = mode,
             isPlaying = isPlaying,
-            darkBackground = false,
+            darkBackground = selectedBackground == AetherLyricsBackground.DARK,
             modifier = Modifier.fillMaxSize().then(
                 if (mode == LyricsPresentationMode.CONSTELLATIONS) {
                     Modifier.graphicsLayer {
@@ -1916,19 +1928,13 @@ private fun AlternateLyricsPanel(
             ) {
                 // Switch only the backdrop; keep the selected Aether renderer and its
                 // typography/animation untouched in every state.
-                AnimatedContent(
-                    targetState = fullscreenBackdrop,
-                    transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(260)) },
-                    label = "lyricsFullscreenBackdrop",
-                ) { backdrop ->
-                    when (backdrop) {
-                        0 -> fullScreenBackground(Modifier.fillMaxSize())
-                        1 -> {
-                            Box(Modifier.fillMaxSize().background(Color.Black))
-                            com.music.bitchord.ui.player.aether.AetherStarfield(Modifier.fillMaxSize())
-                        }
-                        else -> Box(Modifier.fillMaxSize().background(Color.Black))
+                when (fullscreenBackdrop) {
+                    0 -> fullScreenBackground(Modifier.fillMaxSize())
+                    1 -> {
+                        Box(Modifier.fillMaxSize().background(Color.Black))
+                        com.music.bitchord.ui.player.aether.AetherStarfield(Modifier.fillMaxSize())
                     }
+                    else -> Box(Modifier.fillMaxSize().background(Color.Black))
                 }
                 AetherLyricsRenderer(
                     lines = shownLines,
@@ -1940,11 +1946,6 @@ private fun AlternateLyricsPanel(
                     darkBackground = darkBackground,
                     modifier = Modifier.fillMaxSize(),
                 )
-                AnimatedVisibility(
-                    visible = true,
-                    enter = fadeIn(tween(320)) + slideInVertically(tween(420)) { -it / 5 },
-                    modifier = Modifier.fillMaxSize(),
-                ) {
                 Column(
                     Modifier.align(Alignment.TopCenter).padding(top = 44.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -1974,7 +1975,6 @@ private fun AlternateLyricsPanel(
                 ) {
                     romanizationControl()
                     translationControl()
-                }
                 }
                 }
             }
