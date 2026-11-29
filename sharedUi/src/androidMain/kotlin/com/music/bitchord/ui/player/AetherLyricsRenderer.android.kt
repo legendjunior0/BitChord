@@ -1,13 +1,11 @@
 package com.music.bitchord.ui.player
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.ui.player.aether.AetherConstellations
 import com.music.bitchord.ui.player.aetherline.ContinuousLine
@@ -41,7 +39,9 @@ internal actual fun AetherLyricsRenderer(
                     else -> LineScript.plain(lines.map { it.text })
                 }
             }
-            Box(if (darkBackground) modifier.fillMaxSize().background(Color.Black) else modifier.fillMaxSize()) {
+            // PlayerLyrics owns the backdrop. Keep this renderer transparent so its
+            // starfield remains visible over Pure dark as well as Theme.
+            Box(modifier.fillMaxSize()) {
                 ContinuousLine(
                     positionNow = { position.value },
                     script = script,
