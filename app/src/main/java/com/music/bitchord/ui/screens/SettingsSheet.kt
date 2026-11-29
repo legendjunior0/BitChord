@@ -93,6 +93,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import com.music.bitchord.ui.components.IosSwitch
+import com.music.bitchord.ui.components.LocalAppBackdrop
+import com.music.bitchord.ui.components.IosMenuShape
+import com.music.bitchord.ui.components.iosMenuPanel
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -2079,7 +2082,14 @@ fun SettingsScreen(
 
     if (showLyricsPresentationModePicker) {
         AlertDialog(
+            modifier = Modifier.iosMenuPanel(
+                translucent = true,
+                backdrop = LocalAppBackdrop.current,
+            ),
             onDismissRequest = { showLyricsPresentationModePicker = false },
+            shape = IosMenuShape,
+            containerColor = Color.Transparent,
+            tonalElevation = 0.dp,
             title = { Text("Lyrics appearance") },
             text = {
                 Column {
