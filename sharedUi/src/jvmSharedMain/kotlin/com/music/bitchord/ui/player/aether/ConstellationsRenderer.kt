@@ -42,6 +42,7 @@ import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.eb_garamond
 import com.music.bitchord.sharedui.resources.montserrat
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -192,10 +193,10 @@ internal fun AetherConstellations(
     val bigFont = FontFamily(Font(Res.font.eb_garamond, FontWeight.Medium))
     val smallFont = FontFamily(Font(Res.font.montserrat, FontWeight.Medium))
     val bigStyle = remember(bigFont) {
-        TextStyle(fontFamily = bigFont, fontWeight = FontWeight.Medium, fontSize = 34.sp, lineHeight = 38.sp)
+        TextStyle(fontFamily = bigFont, fontWeight = FontWeight.Medium, fontStyle = FontStyle.Italic, fontSize = 34.sp, lineHeight = 38.sp)
     }
     val smallStyle = remember(smallFont) {
-        TextStyle(fontFamily = smallFont, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 12.sp)
+        TextStyle(fontFamily = smallFont, fontWeight = FontWeight.Medium, fontStyle = FontStyle.Italic, fontSize = 10.sp, lineHeight = 12.sp)
     }
     val reduce = PlayerSettings.reduceAnimation.collectAsStateWithLifecycle().value
     BoxWithConstraints(if (darkBackground) modifier.background(Color.Black) else modifier) {
