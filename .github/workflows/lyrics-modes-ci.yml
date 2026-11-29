@@ -21,8 +21,10 @@ permissions:
   contents: read
 
 concurrency:
+  # A new commit supersedes an older build for this branch instead of sitting
+  # behind it in the Actions queue.
   group: lyrics-modes-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
