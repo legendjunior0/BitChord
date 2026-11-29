@@ -15,17 +15,8 @@ jobs:
           distribution: 'zulu'
           java-version: '17'
 
-      - name: Automated Package Renamer
-        run: |
-          OLD_PKG="com.music.bitchord"
-          NEW_PKG="com.amazon.mp3"
-          NEW_APP_NAME="BitChord"
-          
-          echo "Updating Android Application ID..."
-          find . -type f \( -name "build.gradle" -o -name "build.gradle.kts" -o -name "AndroidManifest.xml" \) -exec sed -i "s/$OLD_PKG/$NEW_PKG/g" {} +
-          
-          echo "Updating App Name..."
-          find . -type f -name "strings.xml" -exec sed -i "s/>BitChord</>$NEW_APP_NAME</g" {} +
+      # The production application ID is maintained in app/build.gradle.kts.
+      # Do not rewrite package or namespace values in CI.
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
