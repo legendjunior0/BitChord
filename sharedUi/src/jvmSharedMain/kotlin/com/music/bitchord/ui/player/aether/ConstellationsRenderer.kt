@@ -234,6 +234,10 @@ internal fun AetherConstellations(
         var clock by remember { mutableLongStateOf(position.value) }
         val camera = remember(figures) { FluidPoint(figures.firstOrNull()?.centre ?: Offset.Zero, CameraSpring) }
         val zoom = remember(figures) { FluidValue(1f, ZoomSpring, unit = 1f / 400f) }
+        // Re-entering Constellations mid-song must start at the active figure,
+        // not fly from the first lyric across the whole chart with the words
+        // off-screen for several seconds.
+        var cameraInitialized by remember(figures) { mutableStateOf(false) }
         var frame by remember { mutableLongStateOf(0L) }
         var seconds by remember { mutableFloatStateOf(0f) }
         LaunchedEffect(figures, playing, reduce) {
@@ -260,8 +264,12 @@ internal fun AetherConstellations(
                     }
                 }
                 val target = figures.getOrNull(current)?.centre ?: Offset.Zero
-                if (reduce) {
+                if (!cameraInitialized || reduce) {
+                    // First frame after the chart is prepared: put the camera
+                    // on the current lyric immediately. Only subsequent lyric
+                    // changes use the spring travel.
                     camera.snap(target)
+                    cameraInitialized = true
                 } else {
                     camera.retarget(target)
                     camera.step(dt)
