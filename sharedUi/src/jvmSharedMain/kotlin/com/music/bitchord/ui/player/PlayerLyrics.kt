@@ -1822,6 +1822,14 @@ private fun AlternateLyricsPanel(
     val background by PlayerSettings.aetherLyricsBackground.collectAsStateWithLifecycle()
     val darkBackground = background == AetherLyricsBackground.DARK
     var fullScreen by remember(trackKey, mode) { mutableStateOf(false) }
+    // The dialog is created at its compact starting scale, then expands into place.
+    val fullscreenReveal = remember(fullScreen) { Animatable(if (fullScreen) 0.92f else 1f) }
+    LaunchedEffect(fullScreen) {
+        if (fullScreen) fullscreenReveal.animateTo(
+            1f,
+            animationSpec = tween(durationMillis = 460, easing = FastOutSlowInEasing),
+        )
+    }
     LaunchedEffect(openFullscreen) {
         if (openFullscreen) {
             fullScreen = true
@@ -1851,7 +1859,14 @@ private fun AlternateLyricsPanel(
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
             Box(
-                Modifier.fillMaxSize().background(if (darkBackground) Color.Black else Color.Transparent),
+                Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        alpha = fullscreenReveal.value
+                        scaleX = 0.92f + 0.08f * fullscreenReveal.value
+                        scaleY = 0.92f + 0.08f * fullscreenReveal.value
+                        translationY = size.height * (1f - fullscreenReveal.value) * 0.035f
+                    }
+                    .background(if (darkBackground) Color.Black else Color.Transparent),
             ) {
                 AetherLyricsRenderer(
                     lines = shownLines,
