@@ -137,6 +137,7 @@ internal suspend fun exportLyricsVideo(
     painter: LyricsCardPainter,
     /** A story: Apple's 3:4 rendition crops to 9:16 with less lost than its square one. */
     portrait: Boolean,
+    animation: LyricsVideoAnimation,
 ): File? {
     val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
     val out = File(folder, VIDEO_FILE_NAME)
@@ -144,7 +145,7 @@ internal suspend fun exportLyricsVideo(
     // H.264 wants even sides; the card's height is whatever its lines came to.
     val width = painter.width and 1.inv()
     val height = painter.height and 1.inv()
-    val overlay = SyncedOverlay(painter, timeline, width, height)
+    val overlay = SyncedOverlay(painter, timeline, width, height, animation)
     val lengthMs = timeline?.durationMs ?: MIN_LENGTH_MS
 
     // The still backdrop, as an image the export can hold for the video's length.
@@ -240,14 +241,17 @@ private class SyncedOverlay(
     private val timeline: ShareTimeline?,
     width: Int,
     height: Int,
+    private val animation: LyricsVideoAnimation,
 ) : BitmapOverlay() {
     private val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private var drawnAt: Long? = Long.MIN_VALUE
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
-        val at = timeline?.trackMsAt(presentationTimeUs)
+        // A timed song uses its original track clock. Unsynced lyrics use
+        // the video's own clock so they still animate instead of freezing.
+        val at = timeline?.trackMsAt(presentationTimeUs) ?: presentationTimeUs / 1000L
         if (at != drawnAt) {
-            painter.render(at, bitmap)
+            painter.render(at, bitmap, animation)
             drawnAt = at
         }
         return bitmap
