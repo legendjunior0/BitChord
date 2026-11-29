@@ -1566,15 +1566,15 @@ fun NowPlayingScreen(
     // of every close — a sleeve already moving, and the heaviest pass this
     // player has, landing on its second frame.
     val panelFade = remember {
-        // Already up for a player opened onto a panel, as the animated value
-        // this replaces started at its first target.
-        Animatable(if (Snapshot.withoutReadObservation { collapseDone }) 1f else 0f)
+        // Start preparing the panel before the sleeve has fully settled.
+        // This avoids a blank 420ms gap on compact -> semi-fullscreen.
+        Animatable(if (Snapshot.withoutReadObservation { collapsePastHalf }) 1f else 0f)
     }
     LaunchedEffect(Unit) {
-        snapshotFlow { collapseDone }.collectLatest { settled ->
+        snapshotFlow { collapsePastHalf }.collectLatest { ready ->
             panelFade.animateTo(
-                if (settled) 1f else 0f,
-                tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                if (ready) 1f else 0f,
+                tween(durationMillis = 160, easing = FastOutSlowInEasing),
             )
         }
     }
@@ -4364,7 +4364,9 @@ fun NowPlayingScreen(
                         // [lyricsOpen] asked first: a close has already hidden the
                         // panel, and doesn't then listen for the sleeve leaving the
                         // header — which is its first frame of moving.
-                        val lyricsPanelVisible = lyricsOpen && collapseDone
+                        // Begin revealing the already-prewarmed lyrics during the
+                        // latter half of the sleeve collapse, not after all 420ms.
+                        val lyricsPanelVisible = lyricsOpen && collapsePastHalf
                         if (lyricsPanelVisible || playerPrewarmStage >= 2) {
                                 LyricsTranslationMotion(
                                     trigger = lyricsTranslation.transition,
