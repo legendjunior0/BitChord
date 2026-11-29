@@ -56,22 +56,41 @@ jobs:
             printf 'LISTEN_TOGETHER_SERVER=%s\n' "$LISTEN_TOGETHER_SERVER"
           } > local.properties
 
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Release signing secrets are missing. This run may validate an unsigned APK only; no GitHub Release will be published."
-            exit 0
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > bitchord-release.jks
+            test -s bitchord-release.jks
+            keytool -list -keystore bitchord-release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+            {
+              printf 'storeFile=bitchord-release.jks\n'
+              printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
+              printf 'keyAlias=%s\n' "$KEY_ALIAS"
+              printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+            } > keystore.properties
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "temporary=false" >> "$GITHUB_OUTPUT"
+          else
+            # Temporary signing is only for a first test install. The private
+            # key is intentionally not uploaded or committed.
+            STORE_PASSWORD="$(openssl rand -hex 24)"
+            KEY_PASSWORD_LOCAL="$(openssl rand -hex 24)"
+            keytool -genkeypair -noprompt -v \
+              -keystore forkchord-temporary.jks \
+              -storetype JKS \
+              -storepass "$STORE_PASSWORD" \
+              -keypass "$KEY_PASSWORD_LOCAL" \
+              -alias forkchord-temporary \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Forkchord Temporary Test,O=Forkchord,C=IN"
+            {
+              printf 'storeFile=forkchord-temporary.jks\n'
+              printf 'storePassword=%s\n' "$STORE_PASSWORD"
+              printf 'keyAlias=forkchord-temporary\n'
+              printf 'keyPassword=%s\n' "$KEY_PASSWORD_LOCAL"
+            } > keystore.properties
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "temporary=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::Temporary signing only. This APK cannot be updated by a different signing key."
           fi
-
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > bitchord-release.jks
-          test -s bitchord-release.jks
-          keytool -list -keystore bitchord-release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
-          {
-            printf 'storeFile=bitchord-release.jks\n'
-            printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
-            printf 'keyAlias=%s\n' "$KEY_ALIAS"
-            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
-          } > keystore.properties
-          echo "signed=true" >> "$GITHUB_OUTPUT"
 
       - name: Assemble optimized production release
         run: ./gradlew --no-daemon --build-cache --parallel --max-workers=2 assembleProdRelease
@@ -94,7 +113,11 @@ jobs:
           mkdir -p dist
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
             "$APKSIGNER" verify --verbose --print-certs "$APK"
-            OUTPUT="Forkchord-v${VERSION}.apk"
+            if [ "${{ steps.signing.outputs.temporary }}" = "true" ]; then
+              OUTPUT="Forkchord-v${VERSION}-temporary-signed.apk"
+            else
+              OUTPUT="Forkchord-v${VERSION}.apk"
+            fi
           else
             OUTPUT="Forkchord-v${VERSION}-unsigned.apk"
           fi
@@ -111,7 +134,7 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub release for in-app updates
-        if: startsWith(github.ref, 'refs/tags/') && steps.signing.outputs.signed == 'true'
+        if: startsWith(github.ref, 'refs/tags/') && steps.signing.outputs.signed == 'true' && steps.signing.outputs.temporary != 'true'
         uses: softprops/action-gh-release@v2
         with:
           name: Forkchord v${{ steps.package.outputs.version }}
