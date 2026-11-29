@@ -105,9 +105,8 @@ android {
             "ADDON_AUTH_URL",
             "\"${addonAuthServer.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
         )
-        // Which release assets are this app's: the phone and TV APKs ship in
-        // the same GitHub release, told apart by file name. See
-        // AppUpdateChecker.apkAssetUrl.
+        // Only this fork's phone release assets are candidates for in-app updates.
+        // TV builds are kept separate and are not published in the phone release.
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"BitChord-Custom-\"")
     }
 
