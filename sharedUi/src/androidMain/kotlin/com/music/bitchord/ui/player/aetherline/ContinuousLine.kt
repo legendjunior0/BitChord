@@ -4,7 +4,12 @@ package com.music.bitchord.ui.player.aetherline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
+import android.content.Context
+import android.util.Base64
+import androidx.compose.ui.platform.LocalContext
+import java.io.File
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -19,8 +24,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -65,7 +79,8 @@ internal fun ContinuousLine(
         val aspect = if (constraints.maxWidth > 0) constraints.maxHeight.toFloat() / constraints.maxWidth else 1f
         // Rounded so a resize by a pixel or two doesn't rebuild the drawing.
         val shape = (aspect * 50f).toInt() / 50f
-        val outlines = remember { OutlineGlyphs() }
+        val context = LocalContext.current
+        val outlines = remember(context) { OutlineGlyphs(context) }
         val composition by produceState<LineComposition?>(null, script, trackKey, shape) {
             value = null
             value = withContext(Dispatchers.Default) {
@@ -102,13 +117,77 @@ internal fun ContinuousLine(
                 if (!isAdvancing && !playhead.travelling) delay(PAUSED_POLL_MS)
             }
         }
-        Canvas(Modifier.fillMaxSize()) {
-            @Suppress("UNUSED_EXPRESSION")
-            tick // read in the draw phase: a new frame redraws without recomposing
-            // Keep the renderer transparent over the selected artwork backdrop.
-            // AETHER's black paper is used only when the user explicitly selects Dark.
-            if (darkBackground) drawRect(LineInk.Paper)
-            drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, current, frame, reduced) }
+        Box(Modifier.fillMaxSize()) {
+            // A Gaussian-blurred duplicate sits underneath the sharp drawing. The sharp
+            // layer fades out near the viewport edges, revealing only the blurred duplicate
+            // there; the readable centre remains crisp.
+            Canvas(
+                Modifier.fillMaxSize()
+                    .blur(12.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        val fade = 14.dp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.12f)
+                        val xStop = (fade / size.width.coerceAtLeast(1f)).coerceIn(0.001f, 0.49f)
+                        val yStop = (fade / size.height.coerceAtLeast(1f)).coerceIn(0.001f, 0.49f)
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                0f to Color.Transparent,
+                                xStop to Color.Black,
+                                (1f - xStop) to Color.Black,
+                                1f to Color.Transparent,
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                yStop to Color.Black,
+                                (1f - yStop) to Color.Black,
+                                1f to Color.Transparent,
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    },
+            ) {
+                @Suppress("UNUSED_EXPRESSION")
+                tick
+                if (darkBackground) drawRect(LineInk.Paper)
+                drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, current, frame, reduced) }
+            }
+            Canvas(
+                Modifier.fillMaxSize()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        val fade = 34.dp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.20f)
+                        val xStop = (fade / size.width.coerceAtLeast(1f)).coerceIn(0.001f, 0.49f)
+                        val yStop = (fade / size.height.coerceAtLeast(1f)).coerceIn(0.001f, 0.49f)
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                0f to Color.Transparent,
+                                xStop to Color.Black,
+                                (1f - xStop) to Color.Black,
+                                1f to Color.Transparent,
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                yStop to Color.Black,
+                                (1f - yStop) to Color.Black,
+                                1f to Color.Transparent,
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    },
+            ) {
+                @Suppress("UNUSED_EXPRESSION")
+                tick
+                if (darkBackground) drawRect(LineInk.Paper)
+                drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, current, frame, reduced) }
+            }
         }
     }
 }
@@ -118,11 +197,24 @@ internal fun ContinuousLine(
  * outline so the pen still draws them as line (§12.2). Slanted like the hand, sized to its
  * x-height, cached; thread-safe (the composition is prepared off the main thread).
  */
-internal class OutlineGlyphs {
+internal class OutlineGlyphs(context: Context) {
+    // Kalam is used only for Devanagari. Every other script keeps Android's normal fallback.
+    private val kalamTypeface: Typeface = runCatching {
+        val target = File(context.cacheDir, "bitchord-kalam-regular.ttf")
+        if (!target.exists() || target.length() == 0L) {
+            val encoded = context.assets.open("fonts/Kalam-Regular.ttf.b64").bufferedReader().use { it.readText() }
+            target.writeBytes(Base64.decode(encoded, Base64.DEFAULT))
+        }
+        Typeface.createFromFile(target)
+    }.getOrDefault(Typeface.DEFAULT)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.DEFAULT
         textSize = TEXT_SIZE
     }
+
+    private fun typefaceFor(text: String): Typeface =
+        if (text.any { it.code in 0x0900..0x097F || it.code in 0xA8E0..0xA8FF }) kalamTypeface
+        else Typeface.DEFAULT
     private val path = Path()
     private val cache = HashMap<Int, Glyph?>()
     private val words = HashMap<String, Glyph?>()
@@ -156,6 +248,7 @@ internal class OutlineGlyphs {
 
     private fun buildWord(word: String): Glyph? {
         path.reset()
+        paint.typeface = typefaceFor(word)
         paint.getTextPath(word, 0, word.length, 0f, 0f, path)
         // Joined letters overlap: as one outline, the pen doesn't draw the seams between them.
         val whole = Path()
@@ -175,6 +268,7 @@ internal class OutlineGlyphs {
         if (Character.isWhitespace(codePoint) || Character.getType(codePoint) == Character.CONTROL.toInt()) return null
         val text = String(Character.toChars(codePoint))
         path.reset()
+        paint.typeface = typefaceFor(text)
         paint.getTextPath(text, 0, text.length, 0f, 0f, path)
         val advance = paint.measureText(text) / 100f
         return Glyph.traced(contours(path, SLANT), advance.coerceAtLeast(0.2f))

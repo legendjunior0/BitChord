@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/aether-inline-lyrics-fullscreen
+      - fix/aether-hindi-font-fullscreen
   pull_request:
     branches:
       - main
