@@ -16,4 +16,7 @@ actual fun HideStatusBar(hidden: Boolean) = Unit
 actual fun HideSystemBars(hidden: Boolean) = Unit
 
 @Composable
+actual fun HideNavigationBar(hidden: Boolean) = Unit
+
+@Composable
 actual fun stableStatusBarInsets(): WindowInsets = WindowInsets.statusBars
