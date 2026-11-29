@@ -1887,12 +1887,8 @@ private fun AlternateLyricsPanel(
                 )
             },
     ) {
-        if (selectedBackground == AetherLyricsBackground.DARK) {
-            Box(Modifier.fillMaxSize().background(Color.Black))
-            if (mode == LyricsPresentationMode.HANDWRITING) {
-                com.music.bitchord.ui.player.aether.AetherStarfield(Modifier.fillMaxSize())
-            }
-        }
+        // The saved AETHER backdrop is fullscreen-only. Keep the inline player
+        // transparent so its artwork/theme remains owned by the main player.
         AetherLyricsRenderer(
             lines = shownLines,
             trackKey = trackKey,
@@ -1900,7 +1896,7 @@ private fun AlternateLyricsPanel(
             durationMs = durationMs,
             mode = mode,
             isPlaying = isPlaying,
-            darkBackground = selectedBackground == AetherLyricsBackground.DARK,
+            darkBackground = false,
             modifier = Modifier.fillMaxSize().then(
                 if (mode == LyricsPresentationMode.CONSTELLATIONS) {
                     Modifier.graphicsLayer {
@@ -1919,8 +1915,12 @@ private fun AlternateLyricsPanel(
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer {
-                        alpha = fullscreenReveal.value
-                        translationY = size.height * (1f - fullscreenReveal.value) * 0.075f
+                        val reveal = fullscreenReveal.value.coerceIn(0f, 1f)
+                        alpha = reveal
+                        // Scale from the compact lyrics surface into the fullscreen canvas.
+                        // No vertical translation: the transition should read as a zoom.
+                        scaleX = 0.84f + 0.16f * reveal
+                        scaleY = 0.84f + 0.16f * reveal
                     }
                     .pointerInput(trackKey, mode) {
                         detectTapGestures(onDoubleTap = { fullScreen = false })
