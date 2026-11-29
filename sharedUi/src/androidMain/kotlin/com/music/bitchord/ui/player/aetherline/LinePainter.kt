@@ -280,9 +280,6 @@ internal class LinePainter(private val density: Float) {
             val geometry = composition.geometry(i)
             val reveal = if (i < s) Float.MAX_VALUE else frame.tau
             drawPath(canvas, geometry.path, reveal, i == currentPhrase, i >= s - 1, px)
-            if (geometry.filledWords.isNotEmpty()) {
-                drawFilledWords(canvas, geometry.filledWords, reveal, i == currentPhrase)
-            }
             // Beat beads belong to instrumental motifs. On lyric phrases they sit on
             // the handwriting joints and read as dotted transparency, so never draw them.
             if ((i == s || i == s - 1) && sections[i].kind != SectionKind.PHRASE) {
@@ -298,9 +295,7 @@ internal class LinePainter(private val density: Float) {
                 drawShimmer(canvas, composition.geometry(s - 1), frame.tau / SHIMMER_SPAN, px)
             }
         }
-        val nativeWordSegment = geometry.path.count > 1 &&
-            geometry.path.kinds[geometry.path.segmentAt(frame.tau)] == Ink.NATIVE_TEXT
-        if (!nativeWordSegment && (frame.penDown || (frame.tau > 0f && frame.tau < section.length))) {
+        if (frame.penDown || (frame.tau > 0f && frame.tau < section.length)) {
             drawPen(canvas, geometry.path, frame, reduced, swell, px)
         }
         canvas.restore()
@@ -348,7 +343,7 @@ internal class LinePainter(private val density: Float) {
             val kind = runs[r + 2].toByte()
             r += 3
             if (start >= segment && !(start == segment && fraction > 0f)) break
-            if (kind == Ink.LIFT || kind == Ink.NATIVE_TEXT) continue
+            if (kind == Ink.LIFT) continue
             style(kind, current, recent, px)
             val whole = minOf(end, segment) - start
             val partial = !full && segment in start until end && fraction > 0f
@@ -379,18 +374,6 @@ internal class LinePainter(private val density: Float) {
                 lastLineCalls++
                 lastSegments += whole + if (partial) 1 else 0
             }
-        }
-    }
-
-    private fun drawFilledWords(canvas: Canvas, words: List<FilledWord>, reveal: Float, current: Boolean) {
-        fallbackText.color = if (current) ivory else settled
-        for (word in words) {
-            if (word.startTau > reveal) continue
-            canvas.save()
-            canvas.translate(word.x, word.baseline)
-            canvas.scale(word.scale, word.scale)
-            canvas.drawText(word.text, 0f, 0f, fallbackText)
-            canvas.restore()
         }
     }
 
