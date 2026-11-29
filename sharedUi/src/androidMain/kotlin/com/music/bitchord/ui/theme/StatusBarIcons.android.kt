@@ -109,6 +109,7 @@ actual fun HideNavigationBar(hidden: Boolean) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 actual fun stableStatusBarInsets(): WindowInsets = WindowInsets.statusBarsIgnoringVisibility
 
