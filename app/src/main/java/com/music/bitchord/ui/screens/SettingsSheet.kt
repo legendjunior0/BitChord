@@ -273,7 +273,6 @@ fun SettingsScreen(
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val lyricsPresentationMode by AppSettings.lyricsPresentationMode.collectAsStateWithLifecycle()
-    val aetherLyricsBackground by AppSettings.aetherLyricsBackground.collectAsStateWithLifecycle()
     val hideLyricsPreview by AppSettings.hideLyricsPreview.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
@@ -2102,18 +2101,6 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = if (mode == lyricsPresentationMode) "✓  ${mode.label}" else mode.label,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text("Full-screen background", style = MaterialTheme.typography.titleSmall)
-                    AetherLyricsBackground.entries.forEach { background ->
-                        TextButton(
-                            onClick = { AppSettings.setAetherLyricsBackground(background) },
-                        ) {
-                            Text(
-                                text = if (background == aetherLyricsBackground) "✓  ${background.label}" else background.label,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
