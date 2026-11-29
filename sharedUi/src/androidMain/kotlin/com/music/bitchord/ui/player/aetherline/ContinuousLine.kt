@@ -124,7 +124,8 @@ internal fun ContinuousLine(
             Canvas(
                 Modifier.fillMaxSize()
                     .blur(12.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    // Keep the soft halo, but at 70% so the lettering stays readable.
+                    .graphicsLayer(alpha = 0.7f, compositingStrategy = CompositingStrategy.Offscreen)
                     .drawWithContent {
                         drawContent()
                         val fade = 14.dp.toPx().coerceAtMost(minOf(size.width, size.height) * 0.12f)
