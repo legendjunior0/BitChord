@@ -1825,16 +1825,15 @@ private fun AlternateLyricsPanel(
     // the Original mode uses, rather than restarting animation on UI recomposition.
     val position = rememberUpdatedState(positionMs)
     val selectedBackground by PlayerSettings.aetherLyricsBackground.collectAsStateWithLifecycle()
-    // 0 = themed artwork blur, 1 = black with stars, 2 = pure AMOLED black.
+    // 0 = themed artwork blur, 1 = black with stars.
     // The saved Aether preference selects the initial backdrop; the fullscreen pill
-    // cycles locally without changing the user's persistent setting.
+    // cycles between these two backdrops without changing the user's persistent setting.
     var fullscreenBackdrop by remember(trackKey, mode) {
         mutableIntStateOf(if (selectedBackground == AetherLyricsBackground.DARK) 1 else 0)
     }
     LaunchedEffect(selectedBackground) {
         fullscreenBackdrop = if (selectedBackground == AetherLyricsBackground.DARK) 1 else 0
     }
-    val darkBackground = fullscreenBackdrop == 2
     // Compact player -> semi-fullscreen (song card retained) gets the gentle
     // constellation enlargement; the Dialog owns its own fullscreen geometry.
     val constellationScale by animateFloatAsState(
@@ -1935,20 +1934,17 @@ private fun AlternateLyricsPanel(
                         Box(Modifier.fillMaxSize().background(Color.Black))
                         com.music.bitchord.ui.player.aether.AetherStarfield(Modifier.fillMaxSize())
                     }
-                    else -> Box(Modifier.fillMaxSize().background(Color.Black))
                 }
                 AetherLyricsRenderer(
                     lines = shownLines,
                     trackKey = trackKey,
                     position = position,
                     durationMs = durationMs,
-                    // AMOLED mode deliberately restores AETHER's original
-                    // constellation typography and motion. The blur and
-                    // starfield modes retain the custom handwriting treatment.
-                    // The pill changes only the backdrop. Never swap the selected renderer on the third tap.
+                    // The pill changes only the backdrop. Keep the selected renderer,
+                    // typography and animation unchanged in both backdrop modes.
                     mode = mode,
                     isPlaying = isPlaying,
-                    darkBackground = darkBackground,
+                    darkBackground = false,
                     modifier = Modifier.fillMaxSize(),
                 )
                         Column(
@@ -1957,7 +1953,7 @@ private fun AlternateLyricsPanel(
                 ) {
                     Box(
                         Modifier.size(width = 64.dp, height = 32.dp)
-                            .clickable { fullscreenBackdrop = (fullscreenBackdrop + 1) % 3 },
+                            .clickable { fullscreenBackdrop = (fullscreenBackdrop + 1) % 2 },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
