@@ -397,18 +397,18 @@ private fun CardPreview(
     modifier: Modifier,
 ) {
     val description = stringResource(R.string.your_lyrics_card)
-    if (painter == null || timeline == null) {
+    if (painter == null) {
         Image(bitmap = card.asImageBitmap(), contentDescription = description, modifier = modifier)
         return
     }
     var elapsedMs by remember(painter, timeline) { mutableLongStateOf(0L) }
     LaunchedEffect(painter, timeline, animation) {
         val start = withFrameMillis { it }
-        val length = (timeline.durationMs + PREVIEW_REST_MS).coerceAtLeast(1L)
+        val length = ((timeline?.durationMs ?: UNSYNCED_PREVIEW_MS) + PREVIEW_REST_MS).coerceAtLeast(1L)
         while (true) withFrameMillis { elapsedMs = (it - start) % length }
     }
     Canvas(modifier.semantics { contentDescription = description }) {
-        val at = timeline.trackMsAt(elapsedMs * 1000)
+        val at = timeline?.trackMsAt(elapsedMs * 1000) ?: elapsedMs
         val scale = size.width / painter.width
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
