@@ -20,11 +20,13 @@ internal object LineInk {
     val White = Color(0xFFFFFFFF)
 
     /** Words already written, and the line between them. */
-    val Settled = White.copy(alpha = 0.68f)
-    val Hair = White.copy(alpha = 0.52f)
+    // Active strokes stay clean white. Settled strokes retain a readable core;
+    // their frosted appearance is supplied by a separate soft shadow pass.
+    val Settled = White.copy(alpha = 0.56f)
+    val Hair = White
     val SettledHair = White.copy(alpha = 0.42f)
-    val Flourish = White.copy(alpha = 0.82f)
-    val SettledFlourish = White.copy(alpha = 0.58f)
+    val Flourish = White
+    val SettledFlourish = White.copy(alpha = 0.52f)
 
     /** The brightest moments: the pen, a bead just lit, a line catching the light. */
     val Spark = White
@@ -184,7 +186,9 @@ internal class LinePainter(private val density: Float) {
         lastLineCalls = 0
         lastSegments = 0
         lastGlowSegments = 0
-        val scale = widthPx / composition.viewWidth
+        // Leave a small optical safety margin around the camera viewport so
+        // long handwritten flourishes are not shaved off at the canvas edge.
+        val scale = widthPx / composition.viewWidth * 0.94f
         val viewH = heightPx / scale
         val left = frame.cameraX - composition.viewWidth / 2f
         val top = frame.cameraY - viewH / 2f
@@ -310,14 +314,20 @@ internal class LinePainter(private val density: Float) {
             Ink.LETTER -> {
                 stroke.color = if (current) ivory else settled
                 stroke.strokeWidth = LETTER_DP * density * px
+                if (current) stroke.clearShadowLayer()
+                else stroke.setShadowLayer(7f * density * px, 0f, 0f, 0x55FFFFFF)
             }
             Ink.HAIR -> {
                 stroke.color = if (current) hair else settledHair
                 stroke.strokeWidth = HAIR_DP * density * px
+                if (current) stroke.clearShadowLayer()
+                else stroke.setShadowLayer(5f * density * px, 0f, 0f, 0x44FFFFFF)
             }
             else -> {
                 stroke.color = if (recent) flourish else settledFlourish
                 stroke.strokeWidth = FLOURISH_DP * density * px
+                if (recent) stroke.clearShadowLayer()
+                else stroke.setShadowLayer(6f * density * px, 0f, 0f, 0x4AFFFFFF)
             }
         }
     }
