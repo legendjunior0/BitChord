@@ -26,6 +26,10 @@ expect fun HideStatusBar(hidden: Boolean)
 @Composable
 expect fun HideSystemBars(hidden: Boolean)
 
+/** Hides only the navigation bar while a fullscreen lyrics surface is visible. */
+@Composable
+expect fun HideNavigationBar(hidden: Boolean)
+
 /**
  * The status bar's insets whether it is showing or not. Anything laid out
  * under it reads this rather than [WindowInsets.Companion.statusBars], which
