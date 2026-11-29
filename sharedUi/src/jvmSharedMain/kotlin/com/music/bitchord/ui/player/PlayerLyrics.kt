@@ -1944,7 +1944,8 @@ private fun AlternateLyricsPanel(
                     // AMOLED mode deliberately restores AETHER's original
                     // constellation typography and motion. The blur and
                     // starfield modes retain the custom handwriting treatment.
-                    mode = if (fullscreenBackdrop == 2) LyricsPresentationMode.CONSTELLATIONS else mode,
+                    // The pill changes only the backdrop. Never swap the selected renderer on the third tap.
+                    mode = mode,
                     isPlaying = isPlaying,
                     darkBackground = darkBackground,
                     modifier = Modifier.fillMaxSize(),
