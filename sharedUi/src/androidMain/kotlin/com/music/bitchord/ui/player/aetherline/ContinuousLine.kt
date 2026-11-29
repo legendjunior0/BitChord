@@ -208,14 +208,17 @@ internal class OutlineGlyphs(context: Context) {
         }
         Typeface.createFromFile(target)
     }.getOrDefault(Typeface.DEFAULT)
+    // EB Garamond's italic serif character is mirrored in the handwriting fallback:
+    // Android's script fallback still supplies the correct glyphs for Cyrillic and other scripts.
+    private val fallbackTypeface = Typeface.create("serif", Typeface.ITALIC)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.DEFAULT
+        typeface = fallbackTypeface
         textSize = TEXT_SIZE
     }
 
     private fun typefaceFor(text: String): Typeface =
         if (text.any { it.code in 0x0900..0x097F || it.code in 0xA8E0..0xA8FF }) kalamTypeface
-        else Typeface.DEFAULT
+        else fallbackTypeface
     private val path = Path()
     private val cache = HashMap<Int, Glyph?>()
     private val words = HashMap<String, Glyph?>()
