@@ -534,13 +534,27 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
          * to `…/addon.json/search`.
          */
         fun normalizeBase(raw: String): String {
-            val trimmed = raw.trim().trimEnd('/')
-            val lastSegment = trimmed.substringAfterLast('/', "")
-            return if (lastSegment.endsWith(".json", ignoreCase = true) && trimmed.contains("://")) {
-                trimmed.dropLast(lastSegment.length).trimEnd('/')
-            } else {
-                trimmed
-            }
+            val trimmed = raw.trim()
+            val parsed = trimmed.toHttpUrlOrNull() ?: return trimmed.trimEnd('/')
+            val path = parsed.encodedPath.trimEnd('/')
+            val normalizedPath = when {
+                path.endsWith("/manifest.json", ignoreCase = true) ->
+                    path.dropLast("/manifest.json".length)
+                path.substringAfterLast('/').endsWith(".json", ignoreCase = true) ->
+                    path.substringBeforeLast('/')
+                path.endsWith("/search", ignoreCase = true) ->
+                    path.dropLast("/search".length)
+                Regex("/stream/[^/]+$", RegexOption.IGNORE_CASE).containsMatchIn(path) ->
+                    path.substringBeforeLast("/stream/")
+                else -> path
+            }.ifBlank { "/" }
+            return parsed.newBuilder()
+                .encodedPath(normalizedPath)
+                .query(null)
+                .fragment(null)
+                .build()
+                .toString()
+                .trimEnd('/')
         }
 
         fun manifestUrl(base: String): String = "$base$MANIFEST_SUFFIX"
