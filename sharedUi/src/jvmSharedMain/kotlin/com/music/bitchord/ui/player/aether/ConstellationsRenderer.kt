@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -35,6 +36,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import org.jetbrains.compose.resources.Font
@@ -56,6 +58,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private class Star(val at: Offset, val word: String, val start: Long, val reading: String)
 private class Figure(val centre: Offset, val stars: List<Star>, val start: Long, val end: Long)
@@ -78,7 +82,7 @@ private fun chart(lines: List<LyricLine>, w: Float, h: Float): List<Figure> {
     var n = 0
     lines.forEachIndexed { i, line ->
         if (line.text.isBlank()) return@forEachIndexed
-        val next = lines.drop(i + 1).firstOrNull()?.timeMs
+        val next = lines.getOrNull(i + 1)?.timeMs
         val units = AetherWordTiming.units(line, next)
         if (units.isEmpty()) return@forEachIndexed
         val end = AetherWordTiming.end(line, next)
@@ -202,7 +206,15 @@ internal fun AetherConstellations(
     BoxWithConstraints(if (darkBackground) modifier.background(Color.Black) else modifier) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
-        val figures = remember(lines, w, h) { chart(lines, w, h) }
+        // Building word timings, star positions and every line's geometry can
+        // take several seconds for long synced transcripts. Never do this in
+        // composition: prepare it on a worker and keep a readable lyric on
+        // screen until the constellation field is ready.
+        val preparedFigures by produceState<List<Figure>?>(null, lines, w, h) {
+            value = null
+            value = withContext(Dispatchers.Default) { chart(lines, w, h) }
+        }
+        val figures = preparedFigures.orEmpty()
         val dust = remember(w, h) {
             val rnd = Random(2026)
             List(150) {
@@ -224,6 +236,7 @@ internal fun AetherConstellations(
         var frame by remember { mutableLongStateOf(0L) }
         var seconds by remember { mutableFloatStateOf(0f) }
         LaunchedEffect(figures, playing, reduce) {
+            if (figures.isEmpty()) return@LaunchedEffect
             var measuredUpTo = -1
             var base = position.value
             var baseAt = withFrameNanos { it }
@@ -287,6 +300,24 @@ internal fun AetherConstellations(
                     }
                     if (alpha > 0.01f) drawFigure(f, fi == current, t, alpha, origin, measurer, labels, sprites, bigStyle, smallStyle)
                 }
+            }
+        }
+        if (preparedFigures == null) {
+            val current = lines.lastOrNull { it.timeMs <= position.value } ?: lines.firstOrNull()
+            if (current != null) {
+                androidx.compose.material3.Text(
+                    text = current.text,
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontFamily = bigFont,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 34.sp,
+                    lineHeight = 38.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 28.dp),
+                )
             }
         }
     }
